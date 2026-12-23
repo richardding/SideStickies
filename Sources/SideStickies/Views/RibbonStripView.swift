@@ -6,10 +6,11 @@ private final class RibbonUIState: ObservableObject {
 }
 
 struct RibbonStripView: View {
-    static let topPadding: CGFloat = 12
-    static let ribbonHeight: CGFloat = 44
-    static let spacing: CGFloat = 6
-    static let addButtonHeight: CGFloat = 24
+    static let topPadding: CGFloat = 10
+    static let edgeFillet: CGFloat = 4
+    static let ribbonHeight: CGFloat = 46 // includes top & bottom 4pt concave edge fillets
+    static let spacing: CGFloat = 2
+    static let addButtonHeight: CGFloat = 30
 
     @ObservedObject var store: NoteStore
     let onToggleNote: (UUID) -> Void
@@ -65,10 +66,10 @@ struct RibbonStripView: View {
             if store.canCreateMoreNotes {
                 Button(action: onCreateNote) {
                     ZStack {
-                        LeftRoundedShape(radius: 4.5)
+                        EdgeRibbonShape(outerRadius: 3.5, edgeFillet: Self.edgeFillet)
                             .fill(Color(nsColor: .windowBackgroundColor).opacity(uiState.hoveringAdd ? 0.88 : 0.42))
                             .overlay(
-                                LeftRoundedShape(radius: 4.5)
+                                EdgeRibbonShape(outerRadius: 3.5, edgeFillet: Self.edgeFillet)
                                     .stroke(Color.primary.opacity(uiState.hoveringAdd ? 0.18 : 0.10), lineWidth: 0.5)
                             )
                             .shadow(color: .black.opacity(uiState.hoveringAdd ? 0.22 : 0.10), radius: 2.5, x: -1, y: 1)
@@ -109,10 +110,10 @@ private struct RibbonTabItem: View {
     var body: some View {
         Button(action: onTap) {
             ZStack(alignment: .leading) {
-                LeftRoundedShape(radius: 4.5)
+                EdgeRibbonShape(outerRadius: 4, edgeFillet: RibbonStripView.edgeFillet)
                     .fill(note.color.ribbonBackground)
                     .overlay(
-                        LeftRoundedShape(radius: 4.5)
+                        EdgeRibbonShape(outerRadius: 4, edgeFillet: RibbonStripView.edgeFillet)
                             .stroke(
                                 isActive ? Color.white.opacity(0.65) : Color.black.opacity(0.14),
                                 lineWidth: isActive ? 1.0 : 0.5
@@ -135,30 +136,48 @@ private struct RibbonTabItem: View {
     }
 }
 
-struct LeftRoundedShape: Shape {
-    var radius: CGFloat
+/// Ribbon tongue docked to the right screen edge:
+/// convex rounded corners on the left, concave (inverted) fillets flaring smoothly into the right edge.
+struct EdgeRibbonShape: Shape {
+    var outerRadius: CGFloat
+    var edgeFillet: CGFloat
 
     func path(in rect: CGRect) -> Path {
-        let r = min(radius, min(rect.width, rect.height) / 2)
+        let f = min(edgeFillet, rect.height / 4, rect.width * 0.5)
+        let bodyTop = rect.minY + f
+        let bodyBottom = rect.maxY - f
+        let bodyHeight = max(0, bodyBottom - bodyTop)
+        let r = min(outerRadius, bodyHeight / 2, max(0, rect.width - f))
+
         var path = Path()
+        // Start at top-right tip flush with screen edge
         path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.minY))
-        path.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.minY + r),
-            radius: r,
-            startAngle: .degrees(-90),
-            endAngle: .degrees(180),
-            clockwise: true
+        // Top-right concave (inverted) fillet
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX - f, y: bodyTop),
+            control: CGPoint(x: rect.maxX, y: bodyTop)
         )
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - r))
-        path.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.maxY - r),
-            radius: r,
-            startAngle: .degrees(180),
-            endAngle: .degrees(90),
-            clockwise: true
+        // Top edge heading left
+        path.addLine(to: CGPoint(x: rect.minX + r, y: bodyTop))
+        // Top-left convex corner
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX, y: bodyTop + r),
+            control: CGPoint(x: rect.minX, y: bodyTop)
         )
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        // Left vertical edge
+        path.addLine(to: CGPoint(x: rect.minX, y: bodyBottom - r))
+        // Bottom-left convex corner
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + r, y: bodyBottom),
+            control: CGPoint(x: rect.minX, y: bodyBottom)
+        )
+        // Bottom edge heading right
+        path.addLine(to: CGPoint(x: rect.maxX - f, y: bodyBottom))
+        // Bottom-right concave (inverted) fillet flaring down to screen edge
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.maxY),
+            control: CGPoint(x: rect.maxX, y: bodyBottom)
+        )
         path.closeSubpath()
         return path
     }

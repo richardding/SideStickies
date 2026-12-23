@@ -219,8 +219,8 @@ final class WindowCoordinator {
         let totalW = cardContentSize.width + cardShadowPadding * 2
         let totalH = cardContentSize.height + cardShadowPadding * 2
 
-        // Align card visual top flush with the first ribbon's visual top
-        let firstRibbonVisualTopY = ribbonFrame.maxY - RibbonStripView.topPadding
+        // Align card visual top flush with the first ribbon's main body top edge
+        let firstRibbonVisualTopY = ribbonFrame.maxY - RibbonStripView.topPadding - RibbonStripView.edgeFillet
         let idealPanelMaxY = firstRibbonVisualTopY + cardShadowPadding
         let minOriginY = visible.minY + 12 - cardShadowPadding
         let maxOriginY = visible.maxY - totalH + cardShadowPadding - 8
