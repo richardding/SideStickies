@@ -25,6 +25,7 @@ struct StickyCardContainerView: View {
 private final class StickyCardUIState: ObservableObject {
     @Published var showColorPicker = false
     @Published var confirmDelete = false
+    @Published var hoveringCollapse = false
 }
 
 struct StickyCardView: View {
@@ -65,7 +66,7 @@ struct StickyCardView: View {
     }
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 0) {
             TextField(
                 "Title",
                 text: Binding(
@@ -76,20 +77,30 @@ struct StickyCardView: View {
             .textFieldStyle(.plain)
             .font(titleFont)
             .foregroundStyle(note.color.primaryTextColor)
+            .padding(.leading, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
 
             Button(action: onCollapse) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(note.color.secondaryTextColor)
-                    .frame(width: 26, height: 26)
-                    .contentShape(Rectangle())
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.black.opacity(uiState.hoveringCollapse ? 0.08 : 0.0))
+                        .frame(width: 30, height: 28)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(note.color.secondaryTextColor)
+                }
+                .frame(width: 46, height: 42)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("收起便签 (Esc)")
+            .onHover { inside in
+                withAnimation(.easeOut(duration: 0.12)) {
+                    uiState.hoveringCollapse = inside
+                }
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 6)
     }
 
     private var bodyEditor: some View {
