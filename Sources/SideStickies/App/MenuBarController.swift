@@ -24,7 +24,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func configureStatusItem() {
         guard let button = statusItem.button else { return }
         if let image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "SideStickies") {
-            let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+            let config = NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
             let configured = image.withSymbolConfiguration(config) ?? image
             configured.isTemplate = true
             button.image = configured
