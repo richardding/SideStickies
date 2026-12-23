@@ -56,12 +56,12 @@ struct StickyCardView: View {
             footerBar
         }
         .background(NoteBackgroundView(color: note.color, style: note.style))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(Color.black.opacity(0.08), lineWidth: 0.6)
         )
-        .shadow(color: Color.black.opacity(0.28), radius: 16, x: 0, y: 8)
+        .shadow(color: Color.black.opacity(0.26), radius: 14, x: 0, y: 7)
         .onReceive(relativeTimer) { tick in
             uiState.nowTick = tick
         }
@@ -94,9 +94,9 @@ struct StickyCardView: View {
             .buttonStyle(.plain)
             .help("收起便签 (Esc)")
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
     }
 
     private var bodyEditor: some View {
@@ -112,24 +112,25 @@ struct StickyCardView: View {
             checkedColor: note.color.checkedTextNSColor,
             onEscape: onCollapse
         )
-        .padding(.horizontal, 14)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var footerBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 7) {
             colorPickerButton
             visibilityPill
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
             Text(note.relativeEditedText)
-                .font(.system(size: 11.5))
+                .font(.system(size: 10.5))
+                .lineLimit(1)
                 .foregroundStyle(note.color.secondaryTextColor)
                 .id(uiState.nowTick)
             deleteControl
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     private var colorPickerButton: some View {
@@ -180,15 +181,16 @@ struct StickyCardView: View {
 
     private var visibilityPill: some View {
         Button(action: { store.toggleVisibility(id: note.id) }) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Image(systemName: note.visibility.iconName)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                 Text(note.visibility.label)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
             }
             .foregroundStyle(note.color.secondaryTextColor)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3.5)
             .background(
                 Capsule()
                     .fill(note.color.pillBackground)

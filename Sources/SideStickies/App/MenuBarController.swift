@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class MenuBarController: NSObject {
+final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
-    private let popover: NSPopover
+    private let menu: NSMenu
+    private let fontPopover: NSPopover
     private let store: NoteStore
     private let coordinator: WindowCoordinator
 
@@ -12,11 +13,12 @@ final class MenuBarController: NSObject {
         self.store = store
         self.coordinator = coordinator
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        self.popover = NSPopover()
+        self.menu = NSMenu()
+        self.fontPopover = NSPopover()
         super.init()
 
         configureStatusItem()
-        configurePopover()
+        configureFontPopover()
     }
 
     private func configureStatusItem() {
@@ -30,78 +32,188 @@ final class MenuBarController: NSObject {
             button.title = "S"
         }
         button.toolTip = "SideStickies — 屏幕即时贴"
-        button.action = #selector(handleStatusItemClick(_:))
-        button.target = self
-        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        menu.delegate = self
+        statusItem.menu = menu
     }
 
-    private func configurePopover() {
-        popover.behavior = .transient
-        popover.animates = true
+    private func configureFontPopover() {
+        fontPopover.behavior = .transient
+        fontPopover.animates = true
         let rootView = SettingsPopoverView(
             store: store,
-            onOpenNote: { [weak self] id in
-                self?.popover.performClose(nil)
-                self?.coordinator.openNote(id: id)
-            },
-            onCreateNote: { [weak self] in
-                self?.popover.performClose(nil)
-                self?.coordinator.createAndOpenNote()
-            },
-            onQuit: {
-                NSApp.terminate(nil)
+            onClose: { [weak self] in
+                self?.fontPopover.performClose(nil)
             }
         )
-        popover.contentViewController = NSHostingController(rootView: rootView)
+        fontPopover.contentViewController = NSHostingController(rootView: rootView)
     }
 
-    @objc private func handleStatusItemClick(_ sender: AnyObject?) {
-        guard let event = NSApp.currentEvent else {
-            togglePopover()
-            return
-        }
-        if event.type == .rightMouseUp {
-            showContextMenu()
-        } else {
-            togglePopover()
-        }
-    }
+    // MARK: - NSMenuDelegate
 
-    private func togglePopover() {
-        guard let button = statusItem.button else { return }
-        if popover.isShown {
-            popover.performClose(nil)
-        } else {
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
-        }
-    }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
 
-    private func showContextMenu() {
-        let menu = NSMenu()
-        let newItem = NSMenuItem(title: "新建便签 (⌃⌥N)", action: #selector(menuCreateNote), keyEquivalent: "")
+        // 1. New note
+        let newItem = NSMenuItem(title: "新建便签", action: #selector(menuCreateNote), keyEquivalent: "n")
+        newItem.keyEquivalentModifierMask = [.control, .option]
         newItem.target = self
         menu.addItem(newItem)
 
-        let toggleTitle = store.settings.ribbonsVisible ? "隐藏边缘丝带" : "显示边缘丝带"
-        let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(menuToggleRibbons), keyEquivalent: "")
-        toggleItem.target = self
-        menu.addItem(toggleItem)
+        // 2. Notes list submenu
+        let notesRoot = NSMenuItem(title: "便签列表 (\(store.notes.count))", action: nil, keyEquivalent: "")
+        let notesSubmenu = NSMenu()
+        for note in store.notes {
+            let title = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名便签" : note.title
+            let item = NSMenuItem(title: title, action: #selector(menuOpenNote(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = note.id
+            item.image = colorDotImage(for: note.color)
+            item.state = (store.activeNoteID == note.id) ? .on : .off
+            notesSubmenu.addItem(item)
+        }
+        notesRoot.submenu = notesSubmenu
+        menu.addItem(notesRoot)
 
         menu.addItem(.separator())
 
+        // 3. Font submenu (quick common fonts + searchable full font picker)
+        let currentFont = store.settings.defaultFontName ?? "系统默认"
+        let fontRoot = NSMenuItem(title: "字体：\(currentFont)", action: nil, keyEquivalent: "")
+        let fontSubmenu = NSMenu()
+
+        let sysItem = NSMenuItem(title: "系统默认 (SF / 苹方)", action: #selector(menuSelectFont(_:)), keyEquivalent: "")
+        sysItem.target = self
+        sysItem.representedObject = FontCatalog.systemDefaultID
+        sysItem.state = (store.settings.defaultFontName == nil) ? .on : .off
+        fontSubmenu.addItem(sysItem)
+        fontSubmenu.addItem(.separator())
+
+        let quickFonts = Array(FontCatalog.availableFamilies().prefix(12))
+        for family in quickFonts {
+            let fItem = NSMenuItem(title: family, action: #selector(menuSelectFont(_:)), keyEquivalent: "")
+            fItem.target = self
+            fItem.representedObject = family
+            fItem.state = (store.settings.defaultFontName == family) ? .on : .off
+            fontSubmenu.addItem(fItem)
+        }
+
+        fontSubmenu.addItem(.separator())
+        let moreFontItem = NSMenuItem(title: "搜索全部字体…", action: #selector(menuOpenFontPicker), keyEquivalent: "")
+        moreFontItem.target = self
+        fontSubmenu.addItem(moreFontItem)
+
+        fontRoot.submenu = fontSubmenu
+        menu.addItem(fontRoot)
+
+        // 4. Font size submenu
+        let currentSize = Int(store.settings.defaultFontSize)
+        let sizeRoot = NSMenuItem(title: "字号：\(currentSize) pt", action: nil, keyEquivalent: "")
+        let sizeSubmenu = NSMenu()
+        for sz in [11, 12, 13, 14, 15, 16, 18, 20, 22, 24] {
+            let sItem = NSMenuItem(title: "\(sz) pt", action: #selector(menuSelectFontSize(_:)), keyEquivalent: "")
+            sItem.target = self
+            sItem.tag = sz
+            sItem.state = (currentSize == sz) ? .on : .off
+            sizeSubmenu.addItem(sItem)
+        }
+        sizeRoot.submenu = sizeSubmenu
+        menu.addItem(sizeRoot)
+
+        // 5. Ribbon position submenu
+        let posRoot = NSMenuItem(title: "丝带位置", action: nil, keyEquivalent: "")
+        let posSubmenu = NSMenu()
+        let presets: [(String, Double)] = [
+            ("靠上", 0.14),
+            ("偏上（默认）", 0.28),
+            ("居中", 0.45),
+            ("偏下", 0.62),
+            ("靠下", 0.78)
+        ]
+        for (label, ratio) in presets {
+            let pItem = NSMenuItem(title: label, action: #selector(menuSelectRibbonPosition(_:)), keyEquivalent: "")
+            pItem.target = self
+            pItem.representedObject = ratio
+            pItem.state = abs(store.settings.ribbonVerticalRatio - ratio) < 0.05 ? .on : .off
+            posSubmenu.addItem(pItem)
+        }
+        posSubmenu.addItem(.separator())
+        let upItem = NSMenuItem(title: "向上微调", action: #selector(menuNudgeUp), keyEquivalent: "")
+        upItem.target = self
+        posSubmenu.addItem(upItem)
+        let downItem = NSMenuItem(title: "向下微调", action: #selector(menuNudgeDown), keyEquivalent: "")
+        downItem.target = self
+        posSubmenu.addItem(downItem)
+        posRoot.submenu = posSubmenu
+        menu.addItem(posRoot)
+
+        // 6. Toggle ribbons visibility
+        let visItem = NSMenuItem(title: "显示右边缘丝带", action: #selector(menuToggleRibbons), keyEquivalent: "")
+        visItem.target = self
+        visItem.state = store.settings.ribbonsVisible ? .on : .off
+        menu.addItem(visItem)
+
+        menu.addItem(.separator())
+
+        // 7. Quit
         let quitItem = NSMenuItem(title: "退出 SideStickies", action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
-
-        statusItem.menu = menu
-        statusItem.button?.performClick(nil)
-        statusItem.menu = nil
     }
+
+    private func colorDotImage(for color: NoteColor) -> NSImage {
+        let size = NSSize(width: 12, height: 12)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let inset = rect.insetBy(dx: 1.5, dy: 1.5)
+            let path = NSBezierPath(ovalIn: inset)
+            color.ribbonNSColor.setFill()
+            path.fill()
+            color.dotStrokeNSColor.setStroke()
+            path.lineWidth = 1.0
+            path.stroke()
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+
+    // MARK: - Actions
 
     @objc private func menuCreateNote() {
         coordinator.createAndOpenNote()
+    }
+
+    @objc private func menuOpenNote(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        coordinator.openNote(id: id)
+    }
+
+    @objc private func menuSelectFont(_ sender: NSMenuItem) {
+        guard let family = sender.representedObject as? String else { return }
+        store.setDefaultFont(family: family)
+    }
+
+    @objc private func menuOpenFontPicker() {
+        guard let button = statusItem.button else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        fontPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        fontPopover.contentViewController?.view.window?.makeKey()
+    }
+
+    @objc private func menuSelectFontSize(_ sender: NSMenuItem) {
+        store.setDefaultFontSize(Double(sender.tag))
+    }
+
+    @objc private func menuSelectRibbonPosition(_ sender: NSMenuItem) {
+        guard let ratio = sender.representedObject as? Double else { return }
+        store.setRibbonVerticalRatio(ratio)
+    }
+
+    @objc private func menuNudgeUp() {
+        store.nudgeRibbonPosition(deltaRatio: -0.06)
+    }
+
+    @objc private func menuNudgeDown() {
+        store.nudgeRibbonPosition(deltaRatio: 0.06)
     }
 
     @objc private func menuToggleRibbons() {

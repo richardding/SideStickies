@@ -8,6 +8,7 @@ enum NoteColor: String, Codable, CaseIterable, Identifiable {
     case sky
     case blush
     case lavender
+    case peach
 
     var id: String { rawValue }
 
@@ -19,6 +20,7 @@ enum NoteColor: String, Codable, CaseIterable, Identifiable {
         case .sky: return "天蓝"
         case .blush: return "樱粉"
         case .lavender: return "淡紫"
+        case .peach: return "杏桃"
         }
     }
 
@@ -30,6 +32,7 @@ enum NoteColor: String, Codable, CaseIterable, Identifiable {
         case .sky: return 0xD4ECFF
         case .blush: return 0xFFE0EA
         case .lavender: return 0xE6DFFF
+        case .peach: return 0xFFE2C8
         }
     }
 
@@ -41,6 +44,7 @@ enum NoteColor: String, Codable, CaseIterable, Identifiable {
         case .sky: return 0x7EC0F5
         case .blush: return 0xF49EB9
         case .lavender: return 0xB5A3F2
+        case .peach: return 0xF4A86B
         }
     }
 
@@ -52,12 +56,21 @@ enum NoteColor: String, Codable, CaseIterable, Identifiable {
         case .sky: return 0x4B93CC
         case .blush: return 0xC96C8B
         case .lavender: return 0x7E6BC9
+        case .peach: return 0xC97A3D
         }
     }
 
     var cardBackground: Color { Color(hex: cardHex) }
     var ribbonBackground: Color { Color(hex: ribbonHex) }
     var dotStroke: Color { Color(hex: dotStrokeHex) }
+
+    var ribbonNSColor: NSColor {
+        NSColor(hex: ribbonHex)
+    }
+
+    var dotStrokeNSColor: NSColor {
+        NSColor(hex: dotStrokeHex)
+    }
 
     var primaryTextNSColor: NSColor {
         NSColor(srgbRed: 0.14, green: 0.13, blue: 0.11, alpha: 0.94)
@@ -90,5 +103,14 @@ extension Color {
         let g = Double((hex >> 8) & 0xFF) / 255.0
         let b = Double(hex & 0xFF) / 255.0
         self.init(.sRGB, red: r, green: g, blue: b, opacity: opacity)
+    }
+}
+
+extension NSColor {
+    convenience init(hex: UInt32, alpha: CGFloat = 1.0) {
+        let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+        let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+        let b = CGFloat(hex & 0xFF) / 255.0
+        self.init(srgbRed: r, green: g, blue: b, alpha: alpha)
     }
 }

@@ -10,8 +10,8 @@ final class WindowCoordinator {
     private var cancellables = Set<AnyCancellable>()
     private var isCardExpanded = false
 
-    private let ribbonPanelWidth: CGFloat = 52
-    private let cardContentSize = NSSize(width: 344, height: 396)
+    private let ribbonPanelWidth: CGFloat = 28
+    private let cardContentSize = NSSize(width: 276, height: 292)
     private let cardShadowPadding: CGFloat = 24
     private let cardGapFromRibbon: CGFloat = 8
 
@@ -189,14 +189,14 @@ final class WindowCoordinator {
     private func calculateRibbonFrame(on screen: NSScreen) -> NSRect {
         let visible = screen.visibleFrame
         let itemCount = max(1, store.notes.count)
-        let ribbonHeight: CGFloat = 46
-        let spacing: CGFloat = 7
-        let addButtonHeight: CGFloat = 34
-        let verticalPadding: CGFloat = 16
+        let ribbonHeight = RibbonStripView.ribbonHeight
+        let spacing = RibbonStripView.spacing
+        let addButtonHeight = RibbonStripView.addButtonHeight
+        let verticalPadding = RibbonStripView.topPadding
         let rawHeight = CGFloat(itemCount) * ribbonHeight
             + CGFloat(max(0, itemCount - 1)) * spacing
             + spacing + addButtonHeight + verticalPadding * 2
-        let height = min(visible.height - 40, max(120, rawHeight))
+        let height = min(visible.height - 40, max(100, rawHeight))
 
         let topOffset = visible.height * CGFloat(store.settings.ribbonVerticalRatio)
         let idealMaxY = visible.maxY - topOffset
@@ -212,15 +212,16 @@ final class WindowCoordinator {
         let totalH = cardContentSize.height + cardShadowPadding * 2
 
         let ribbonFrame = ribbonPanel?.frame ?? calculateRibbonFrame(on: screen)
-        // Align card top nicely with ribbon top
-        let idealTopY = ribbonFrame.maxY + cardShadowPadding - 10
+        // Align card visual top flush with the first ribbon's visual top
+        let firstRibbonVisualTopY = ribbonFrame.maxY - RibbonStripView.topPadding
+        let idealPanelMaxY = firstRibbonVisualTopY + cardShadowPadding
         let minOriginY = visible.minY + 12 - cardShadowPadding
         let maxOriginY = visible.maxY - totalH + cardShadowPadding - 12
-        let originY = max(minOriginY, min(maxOriginY, idealTopY - totalH))
+        let originY = max(minOriginY, min(maxOriginY, idealPanelMaxY - totalH))
 
-        let restingVisibleRightEdge = screen.frame.maxX - 30 - cardGapFromRibbon
+        let restingVisibleRightEdge = screen.frame.maxX - 18 - cardGapFromRibbon
         let expandedOriginX = restingVisibleRightEdge - cardContentSize.width - cardShadowPadding
-        let collapsedOriginX = expandedOriginX + 36
+        let collapsedOriginX = expandedOriginX + 32
 
         return NSRect(
             x: expanded ? expandedOriginX : collapsedOriginX,

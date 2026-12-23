@@ -50,8 +50,14 @@ final class NoteStore: ObservableObject {
 
     @discardableResult
     func createNote(color: NoteColor? = nil) -> StickyNote {
-        let palette = NoteColor.allCases
-        let nextColor = color ?? palette[notes.count % palette.count]
+        let nextColor: NoteColor
+        if let color {
+            nextColor = color
+        } else {
+            let excludedColor = activeNote?.color ?? notes.last?.color
+            let candidates = NoteColor.allCases.filter { $0 != excludedColor }
+            nextColor = candidates.randomElement() ?? .yellow
+        }
         let note = StickyNote(
             title: "New Note",
             content: "",
