@@ -170,7 +170,7 @@ final class WindowCoordinator {
             let startFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame, noteID: id)
             cardPanel.setFrame(startFrame, display: false)
             cardPanel.alphaValue = 0
-            NSApp.activate(ignoringOtherApps: true)
+            // Keep panel non-activating so macOS Space switching works on the very first attempt
             cardPanel.makeKeyAndOrderFront(nil)
             isCardExpanded = true
 
@@ -181,7 +181,6 @@ final class WindowCoordinator {
                 cardPanel.animator().alphaValue = 1
             }
         } else {
-            NSApp.activate(ignoringOtherApps: true)
             cardPanel.makeKeyAndOrderFront(nil)
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.16
@@ -195,7 +194,6 @@ final class WindowCoordinator {
         guard isCardExpanded, let cardPanel else { return }
         isCardExpanded = false
         cardPanel.blurCard()
-        NSApp.deactivate()
         let screen = targetScreen()
         let targetRibbonFrame = calculateRibbonFrame(on: screen)
         let endFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame, noteID: store.activeNoteID)
