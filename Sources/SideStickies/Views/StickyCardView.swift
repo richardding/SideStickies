@@ -117,7 +117,7 @@ struct StickyCardView: View {
             Spacer(minLength: 4)
             if !uiState.confirmDelete {
                 Text(note.formattedEditedTime)
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(.system(size: 10, design: .monospaced))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(note.color.secondaryTextColor)

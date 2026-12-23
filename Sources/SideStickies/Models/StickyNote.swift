@@ -125,14 +125,7 @@ struct StickyNote: Codable, Identifiable, Equatable {
         )
     }
 
-    private static let sameYearDateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "MM-dd HH:mm"
-        return f
-    }()
-
-    private static let otherYearDateFormatter: DateFormatter = {
+    private static let fullDateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd HH:mm"
@@ -140,11 +133,7 @@ struct StickyNote: Codable, Identifiable, Equatable {
     }()
 
     var formattedEditedTime: String {
-        let cal = Calendar.current
-        if cal.component(.year, from: updatedAt) == cal.component(.year, from: Date()) {
-            return Self.sameYearDateFormatter.string(from: updatedAt)
-        }
-        return Self.otherYearDateFormatter.string(from: updatedAt)
+        Self.fullDateFormatter.string(from: updatedAt)
     }
 }
 
