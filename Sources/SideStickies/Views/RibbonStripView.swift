@@ -9,7 +9,7 @@ struct RibbonStripView: View {
     static let topPadding: CGFloat = 12
     static let ribbonHeight: CGFloat = 44
     static let spacing: CGFloat = 6
-    static let addButtonHeight: CGFloat = 28
+    static let addButtonHeight: CGFloat = 24
 
     @ObservedObject var store: NoteStore
     let onToggleNote: (UUID) -> Void
@@ -52,34 +52,39 @@ struct RibbonStripView: View {
                     Button("整体向上挪动") { onNudgePosition(-0.08) }
                     Button("整体向下挪动") { onNudgePosition(0.08) }
                     Divider()
-                    Button("新建便签 (⌃⌥N)") { onCreateNote() }
+                    if store.canCreateMoreNotes {
+                        Button("新建便签 (⌃⌥N)") { onCreateNote() }
+                    } else {
+                        Text("已达上限（最多 \(NoteStore.maxNoteCount) 个便签）")
+                    }
                     Button("删除此便签", role: .destructive) { onDeleteNote(note.id) }
                 }
             }
 
-            // Subtle '+' ribbon at bottom for quick note creation
-            Button(action: onCreateNote) {
-                ZStack {
-                    LeftRoundedShape(radius: 6)
-                        .fill(Color(nsColor: .windowBackgroundColor).opacity(uiState.hoveringAdd ? 0.88 : 0.42))
-                        .overlay(
-                            LeftRoundedShape(radius: 6)
-                                .stroke(Color.primary.opacity(uiState.hoveringAdd ? 0.18 : 0.10), lineWidth: 0.5)
-                        )
-                        .shadow(color: .black.opacity(uiState.hoveringAdd ? 0.22 : 0.10), radius: 3, x: -1, y: 1)
+            // Subtle '+' ribbon at bottom (hidden once 12-note limit is reached)
+            if store.canCreateMoreNotes {
+                Button(action: onCreateNote) {
+                    ZStack {
+                        LeftRoundedShape(radius: 4.5)
+                            .fill(Color(nsColor: .windowBackgroundColor).opacity(uiState.hoveringAdd ? 0.88 : 0.42))
+                            .overlay(
+                                LeftRoundedShape(radius: 4.5)
+                                    .stroke(Color.primary.opacity(uiState.hoveringAdd ? 0.18 : 0.10), lineWidth: 0.5)
+                            )
+                            .shadow(color: .black.opacity(uiState.hoveringAdd ? 0.22 : 0.10), radius: 2.5, x: -1, y: 1)
 
-                    Image(systemName: "plus")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(.primary.opacity(uiState.hoveringAdd ? 0.85 : 0.55))
-                        .padding(.leading, 1)
+                        Image(systemName: "plus")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(.primary.opacity(uiState.hoveringAdd ? 0.85 : 0.55))
+                    }
+                    .frame(width: uiState.hoveringAdd ? 14 : 8, height: Self.addButtonHeight)
                 }
-                .frame(width: uiState.hoveringAdd ? 20 : 11, height: Self.addButtonHeight)
-            }
-            .buttonStyle(.plain)
-            .help("新建便签 (⌃⌥N)")
-            .onHover { inside in
-                withAnimation(.easeOut(duration: 0.14)) {
-                    uiState.hoveringAdd = inside
+                .buttonStyle(.plain)
+                .help("新建便签 (⌃⌥N)")
+                .onHover { inside in
+                    withAnimation(.easeOut(duration: 0.14)) {
+                        uiState.hoveringAdd = inside
+                    }
                 }
             }
         }
@@ -96,30 +101,30 @@ private struct RibbonTabItem: View {
     let onTap: () -> Void
 
     private var width: CGFloat {
-        if isHovered { return 20 }
-        if isActive { return 16 }
-        return 12
+        if isHovered { return 14 }
+        if isActive { return 11 }
+        return 8
     }
 
     var body: some View {
         Button(action: onTap) {
             ZStack(alignment: .leading) {
-                LeftRoundedShape(radius: 6)
+                LeftRoundedShape(radius: 4.5)
                     .fill(note.color.ribbonBackground)
                     .overlay(
-                        LeftRoundedShape(radius: 6)
+                        LeftRoundedShape(radius: 4.5)
                             .stroke(
                                 isActive ? Color.white.opacity(0.65) : Color.black.opacity(0.14),
-                                lineWidth: isActive ? 1.1 : 0.5
+                                lineWidth: isActive ? 1.0 : 0.5
                             )
                     )
-                    .shadow(color: .black.opacity(isActive ? 0.26 : 0.16), radius: isActive ? 5 : 3, x: -1.5, y: 1)
+                    .shadow(color: .black.opacity(isActive ? 0.24 : 0.15), radius: isActive ? 4 : 2.5, x: -1, y: 1)
 
                 if isHovered || isActive {
-                    RoundedRectangle(cornerRadius: 1)
+                    RoundedRectangle(cornerRadius: 0.75)
                         .fill(Color.black.opacity(isActive ? 0.28 : 0.16))
-                        .frame(width: 2, height: 16)
-                        .padding(.leading, 4)
+                        .frame(width: 1.5, height: 14)
+                        .padding(.leading, 3)
                 }
             }
             .frame(width: width, height: RibbonStripView.ribbonHeight)

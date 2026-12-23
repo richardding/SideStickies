@@ -10,7 +10,7 @@ final class WindowCoordinator {
     private var cancellables = Set<AnyCancellable>()
     private var isCardExpanded = false
 
-    private let ribbonPanelWidth: CGFloat = 28
+    private let ribbonPanelWidth: CGFloat = 22
     private let cardContentSize = NSSize(width: 276, height: 292)
     private let cardShadowPadding: CGFloat = 24
     private let cardGapFromRibbon: CGFloat = 8
@@ -32,7 +32,6 @@ final class WindowCoordinator {
             onMoveNote: { [weak self] id, delta in self?.store.moveNote(id: id, delta: delta) },
             onNudgePosition: { [weak self] delta in
                 self?.store.nudgeRibbonPosition(deltaRatio: delta)
-                self?.repositionAll(animated: true)
             },
             onDeleteNote: { [weak self] id in self?.deleteNote(id: id) }
         )
@@ -42,7 +41,7 @@ final class WindowCoordinator {
         }
         self.ribbonPanel = ribbon
 
-        let cardRect = calculateCardFrame(on: screen, expanded: false)
+        let cardRect = calculateCardFrame(on: screen, expanded: false, ribbonFrame: ribbonRect)
         let card = StickyCardPanel(contentRect: cardRect)
         card.onEscape = { [weak self] in
             self?.collapseCard()
@@ -62,7 +61,7 @@ final class WindowCoordinator {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.repositionRibbon(animated: true)
+                self.repositionAll(animated: true)
                 if let active = self.store.activeNote {
                     self.cardPanel?.applyVisibility(active.visibility)
                 }
@@ -110,10 +109,11 @@ final class WindowCoordinator {
         cardPanel.applyVisibility(note.visibility)
 
         let screen = targetScreen()
-        let finalFrame = calculateCardFrame(on: screen, expanded: true)
+        let targetRibbonFrame = calculateRibbonFrame(on: screen)
+        let finalFrame = calculateCardFrame(on: screen, expanded: true, ribbonFrame: targetRibbonFrame)
 
         if !isCardExpanded {
-            let startFrame = calculateCardFrame(on: screen, expanded: false)
+            let startFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame)
             cardPanel.setFrame(startFrame, display: false)
             cardPanel.alphaValue = 0
             NSApp.activate(ignoringOtherApps: true)
@@ -137,7 +137,8 @@ final class WindowCoordinator {
         guard isCardExpanded, let cardPanel else { return }
         isCardExpanded = false
         let screen = targetScreen()
-        let endFrame = calculateCardFrame(on: screen, expanded: false)
+        let targetRibbonFrame = calculateRibbonFrame(on: screen)
+        let endFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame)
 
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.16
@@ -154,11 +155,18 @@ final class WindowCoordinator {
     }
 
     func createAndOpenNote() {
+        guard store.canCreateMoreNotes else {
+            NSSound.beep()
+            return
+        }
         if !store.settings.ribbonsVisible {
             store.setRibbonsVisible(true)
         }
-        let note = store.createNote()
-        repositionRibbon(animated: true)
+        guard let note = store.createNote() else {
+            NSSound.beep()
+            return
+        }
+        repositionAll(animated: true)
         openNote(id: note.id)
     }
 
@@ -168,7 +176,7 @@ final class WindowCoordinator {
         if wasActive {
             collapseCard()
         }
-        repositionRibbon(animated: true)
+        repositionAll(animated: true)
     }
 
     func showRibbons() {
@@ -191,37 +199,36 @@ final class WindowCoordinator {
         let itemCount = max(1, store.notes.count)
         let ribbonHeight = RibbonStripView.ribbonHeight
         let spacing = RibbonStripView.spacing
-        let addButtonHeight = RibbonStripView.addButtonHeight
+        let addButtonHeight = store.canCreateMoreNotes ? (spacing + RibbonStripView.addButtonHeight) : 0
         let verticalPadding = RibbonStripView.topPadding
         let rawHeight = CGFloat(itemCount) * ribbonHeight
             + CGFloat(max(0, itemCount - 1)) * spacing
-            + spacing + addButtonHeight + verticalPadding * 2
-        let height = min(visible.height - 40, max(100, rawHeight))
+            + addButtonHeight + verticalPadding * 2
+        let height = min(visible.height - 32, max(84, rawHeight))
 
-        let topOffset = visible.height * CGFloat(store.settings.ribbonVerticalRatio)
-        let idealMaxY = visible.maxY - topOffset
-        let originY = max(visible.minY + 20, min(visible.maxY - height - 16, idealMaxY - height * 0.25))
+        // Anchor the top edge of the ribbon strip directly to ribbonVerticalRatio
+        let desiredTopY = visible.maxY - visible.height * CGFloat(store.settings.ribbonVerticalRatio)
+        let clampedOriginY = max(visible.minY + 12, min(visible.maxY - height - 8, desiredTopY - height))
         let originX = screen.frame.maxX - ribbonPanelWidth
 
-        return NSRect(x: originX, y: originY, width: ribbonPanelWidth, height: height)
+        return NSRect(x: originX, y: clampedOriginY, width: ribbonPanelWidth, height: height)
     }
 
-    private func calculateCardFrame(on screen: NSScreen, expanded: Bool) -> NSRect {
+    private func calculateCardFrame(on screen: NSScreen, expanded: Bool, ribbonFrame: NSRect) -> NSRect {
         let visible = screen.visibleFrame
         let totalW = cardContentSize.width + cardShadowPadding * 2
         let totalH = cardContentSize.height + cardShadowPadding * 2
 
-        let ribbonFrame = ribbonPanel?.frame ?? calculateRibbonFrame(on: screen)
         // Align card visual top flush with the first ribbon's visual top
         let firstRibbonVisualTopY = ribbonFrame.maxY - RibbonStripView.topPadding
         let idealPanelMaxY = firstRibbonVisualTopY + cardShadowPadding
         let minOriginY = visible.minY + 12 - cardShadowPadding
-        let maxOriginY = visible.maxY - totalH + cardShadowPadding - 12
+        let maxOriginY = visible.maxY - totalH + cardShadowPadding - 8
         let originY = max(minOriginY, min(maxOriginY, idealPanelMaxY - totalH))
 
-        let restingVisibleRightEdge = screen.frame.maxX - 18 - cardGapFromRibbon
+        let restingVisibleRightEdge = screen.frame.maxX - 12 - cardGapFromRibbon
         let expandedOriginX = restingVisibleRightEdge - cardContentSize.width - cardShadowPadding
-        let collapsedOriginX = expandedOriginX + 32
+        let collapsedOriginX = expandedOriginX + 28
 
         return NSRect(
             x: expanded ? expandedOriginX : collapsedOriginX,
@@ -231,32 +238,26 @@ final class WindowCoordinator {
         )
     }
 
-    private func repositionRibbon(animated: Bool) {
-        guard let ribbonPanel else { return }
-        let frame = calculateRibbonFrame(on: targetScreen())
+    private func repositionAll(animated: Bool) {
+        let screen = targetScreen()
+        let newRibbonFrame = calculateRibbonFrame(on: screen)
+        let newCardFrame = isCardExpanded
+            ? calculateCardFrame(on: screen, expanded: true, ribbonFrame: newRibbonFrame)
+            : nil
+
         if animated {
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.18
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                ribbonPanel.animator().setFrame(frame, display: true)
+                ribbonPanel?.animator().setFrame(newRibbonFrame, display: true)
+                if let newCardFrame {
+                    cardPanel?.animator().setFrame(newCardFrame, display: true)
+                }
             }
         } else {
-            ribbonPanel.setFrame(frame, display: true)
-        }
-    }
-
-    private func repositionAll(animated: Bool) {
-        repositionRibbon(animated: animated)
-        if isCardExpanded, let cardPanel {
-            let frame = calculateCardFrame(on: targetScreen(), expanded: true)
-            if animated {
-                NSAnimationContext.runAnimationGroup { ctx in
-                    ctx.duration = 0.18
-                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    cardPanel.animator().setFrame(frame, display: true)
-                }
-            } else {
-                cardPanel.setFrame(frame, display: true)
+            ribbonPanel?.setFrame(newRibbonFrame, display: true)
+            if let newCardFrame {
+                cardPanel?.setFrame(newCardFrame, display: true)
             }
         }
     }

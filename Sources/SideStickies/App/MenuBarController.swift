@@ -53,14 +53,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        // 1. New note
-        let newItem = NSMenuItem(title: "新建便签", action: #selector(menuCreateNote), keyEquivalent: "n")
-        newItem.keyEquivalentModifierMask = [.control, .option]
-        newItem.target = self
-        menu.addItem(newItem)
+        // 1. New note (enforces 12-note cap)
+        if store.canCreateMoreNotes {
+            let newItem = NSMenuItem(title: "新建便签", action: #selector(menuCreateNote), keyEquivalent: "n")
+            newItem.keyEquivalentModifierMask = [.control, .option]
+            newItem.target = self
+            menu.addItem(newItem)
+        } else {
+            let limitItem = NSMenuItem(title: "新建便签（已达上限 \(NoteStore.maxNoteCount) 个）", action: nil, keyEquivalent: "")
+            limitItem.isEnabled = false
+            menu.addItem(limitItem)
+        }
 
         // 2. Notes list submenu
-        let notesRoot = NSMenuItem(title: "便签列表 (\(store.notes.count))", action: nil, keyEquivalent: "")
+        let notesRoot = NSMenuItem(title: "便签列表 (\(store.notes.count)/\(NoteStore.maxNoteCount))", action: nil, keyEquivalent: "")
         let notesSubmenu = NSMenu()
         for note in store.notes {
             let title = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名便签" : note.title
@@ -123,11 +129,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let posRoot = NSMenuItem(title: "丝带位置", action: nil, keyEquivalent: "")
         let posSubmenu = NSMenu()
         let presets: [(String, Double)] = [
-            ("靠上", 0.14),
-            ("偏上（默认）", 0.28),
-            ("居中", 0.45),
-            ("偏下", 0.62),
-            ("靠下", 0.78)
+            ("靠上", 0.08),
+            ("偏上（默认）", 0.24),
+            ("居中", 0.40),
+            ("偏下", 0.56),
+            ("靠下", 0.70)
         ]
         for (label, ratio) in presets {
             let pItem = NSMenuItem(title: label, action: #selector(menuSelectRibbonPosition(_:)), keyEquivalent: "")

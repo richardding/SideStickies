@@ -3,9 +3,15 @@ import Foundation
 
 @MainActor
 final class NoteStore: ObservableObject {
+    static let maxNoteCount = 12
+
     @Published var notes: [StickyNote] = []
     @Published var settings: AppSettings = AppSettings()
     @Published var activeNoteID: UUID? = nil
+
+    var canCreateMoreNotes: Bool {
+        notes.count < Self.maxNoteCount
+    }
 
     private let baseDirectory: URL
     private let notesFileURL: URL
@@ -49,7 +55,8 @@ final class NoteStore: ObservableObject {
     // MARK: - CRUD
 
     @discardableResult
-    func createNote(color: NoteColor? = nil) -> StickyNote {
+    func createNote(color: NoteColor? = nil) -> StickyNote? {
+        guard canCreateMoreNotes else { return nil }
         let nextColor: NoteColor
         if let color {
             nextColor = color
@@ -139,12 +146,12 @@ final class NoteStore: ObservableObject {
     }
 
     func nudgeRibbonPosition(deltaRatio: Double) {
-        settings.ribbonVerticalRatio = max(0.12, min(0.82, settings.ribbonVerticalRatio + deltaRatio))
+        settings.ribbonVerticalRatio = max(0.05, min(0.75, settings.ribbonVerticalRatio + deltaRatio))
         scheduleSave()
     }
 
     func setRibbonVerticalRatio(_ ratio: Double) {
-        settings.ribbonVerticalRatio = max(0.12, min(0.82, ratio))
+        settings.ribbonVerticalRatio = max(0.05, min(0.75, ratio))
         scheduleSave()
     }
 

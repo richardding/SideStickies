@@ -126,8 +126,8 @@ struct AppSettings: Codable, Equatable {
     /// nil means macOS system font (SF Pro / PingFang SC fallback)
     var defaultFontName: String? = nil
     var defaultFontSize: Double = 14.5
-    /// Vertical center ratio on screen visibleFrame (0.15 ... 0.85, measured from top)
-    var ribbonVerticalRatio: Double = 0.28
+    /// Vertical top anchor ratio on screen visibleFrame (0.05 ... 0.75, measured from top)
+    var ribbonVerticalRatio: Double = 0.24
     var ribbonsVisible: Bool = true
     var globalHotKeyEnabled: Bool = true
 }
