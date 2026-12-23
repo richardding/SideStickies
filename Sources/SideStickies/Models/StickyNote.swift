@@ -128,8 +128,22 @@ struct AppSettings: Codable, Equatable {
     var defaultFontSize: Double = 14.5
     /// Vertical top anchor ratio on screen visibleFrame (0.05 ... 0.75, measured from top)
     var ribbonVerticalRatio: Double = 0.24
+    /// Card background opacity (0.50 ... 1.0)
+    var cardOpacity: Double = 1.0
     var ribbonsVisible: Bool = true
     var globalHotKeyEnabled: Bool = true
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        defaultFontName = try c.decodeIfPresent(String.self, forKey: .defaultFontName)
+        defaultFontSize = try c.decodeIfPresent(Double.self, forKey: .defaultFontSize) ?? 14.5
+        ribbonVerticalRatio = try c.decodeIfPresent(Double.self, forKey: .ribbonVerticalRatio) ?? 0.24
+        cardOpacity = try c.decodeIfPresent(Double.self, forKey: .cardOpacity) ?? 1.0
+        ribbonsVisible = try c.decodeIfPresent(Bool.self, forKey: .ribbonsVisible) ?? true
+        globalHotKeyEnabled = try c.decodeIfPresent(Bool.self, forKey: .globalHotKeyEnabled) ?? true
+    }
 }
 
 enum FontCatalog {

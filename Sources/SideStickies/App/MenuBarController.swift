@@ -125,6 +125,29 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         sizeRoot.submenu = sizeSubmenu
         menu.addItem(sizeRoot)
 
+        // 4.5 Opacity submenu
+        let currentOpacityPct = Int((store.settings.cardOpacity * 100).rounded())
+        let opacityRoot = NSMenuItem(title: "透明度：\(currentOpacityPct)%", action: nil, keyEquivalent: "")
+        let opacitySubmenu = NSMenu()
+        let opacityPresets: [(String, Double)] = [
+            ("100%（不透明）", 1.0),
+            ("95%", 0.95),
+            ("90%", 0.90),
+            ("85%", 0.85),
+            ("80%", 0.80),
+            ("70%", 0.70),
+            ("60%", 0.60)
+        ]
+        for (label, value) in opacityPresets {
+            let oItem = NSMenuItem(title: label, action: #selector(menuSelectOpacity(_:)), keyEquivalent: "")
+            oItem.target = self
+            oItem.representedObject = value
+            oItem.state = abs(store.settings.cardOpacity - value) < 0.01 ? .on : .off
+            opacitySubmenu.addItem(oItem)
+        }
+        opacityRoot.submenu = opacitySubmenu
+        menu.addItem(opacityRoot)
+
         // 5. Ribbon position submenu
         let posRoot = NSMenuItem(title: "丝带位置", action: nil, keyEquivalent: "")
         let posSubmenu = NSMenu()
@@ -207,6 +230,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func menuSelectFontSize(_ sender: NSMenuItem) {
         store.setDefaultFontSize(Double(sender.tag))
+    }
+
+    @objc private func menuSelectOpacity(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? Double else { return }
+        store.setCardOpacity(value)
     }
 
     @objc private func menuSelectRibbonPosition(_ sender: NSMenuItem) {

@@ -160,6 +160,11 @@ final class NoteStore: ObservableObject {
         scheduleSave()
     }
 
+    func setCardOpacity(_ opacity: Double) {
+        settings.cardOpacity = max(0.50, min(1.0, opacity))
+        scheduleSave()
+    }
+
     // MARK: - Persistence
 
     private func normalizeSortOrder() {

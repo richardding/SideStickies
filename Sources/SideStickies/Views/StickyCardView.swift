@@ -55,7 +55,7 @@ struct StickyCardView: View {
                 .frame(height: 1)
             footerBar
         }
-        .background(NoteBackgroundView(color: note.color, style: note.style))
+        .background(NoteBackgroundView(color: note.color, style: note.style, opacity: store.settings.cardOpacity))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -236,11 +236,12 @@ struct StickyCardView: View {
 struct NoteBackgroundView: View {
     let color: NoteColor
     let style: NoteStyleID
+    var opacity: Double = 1.0
 
     var body: some View {
         switch style {
         case .classic, .lined, .gradient, .binder, .tape:
-            color.cardBackground
+            color.cardBackground.opacity(opacity)
         }
     }
 }
