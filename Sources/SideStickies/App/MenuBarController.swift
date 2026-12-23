@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
@@ -8,6 +9,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let fontPopover: NSPopover
     private let store: NoteStore
     private let coordinator: WindowCoordinator
+    private var cancellables = Set<AnyCancellable>()
 
     init(store: NoteStore, coordinator: WindowCoordinator) {
         self.store = store
@@ -19,6 +21,25 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         configureStatusItem()
         configureFontPopover()
+        observeIconState()
+    }
+
+    private func observeIconState() {
+        updateStatusIconAppearance()
+        store.$notes
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateStatusIconAppearance() }
+            .store(in: &cancellables)
+        store.$currentSpaceID
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateStatusIconAppearance() }
+            .store(in: &cancellables)
+    }
+
+    private func updateStatusIconAppearance() {
+        guard let button = statusItem.button else { return }
+        // Dim the menu bar icon (native appearsDisabled style) when no notes exist in this space
+        button.appearsDisabled = store.visibleNotes.isEmpty
     }
 
     private func configureStatusItem() {
@@ -69,31 +90,37 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         store.refreshActiveSpace()
         let notesRoot = NSMenuItem(title: "便签列表 (\(store.notes.count)/\(NoteStore.maxNoteCount))", action: nil, keyEquivalent: "")
         let notesSubmenu = NSMenu()
-        for note in store.notes {
-            let baseTitle = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名便签" : note.title
-            let isVisibleHere = store.isNoteVisibleInCurrentSpace(note)
-            let displayTitle: String
-            if !isVisibleHere, let bound = note.boundSpaceID {
-                if let idx = SpaceTracker.displayIndex(for: bound) {
-                    displayTitle = "\(baseTitle)（桌面 \(idx)）"
+        if store.notes.isEmpty {
+            let emptyItem = NSMenuItem(title: "暂无便签", action: nil, keyEquivalent: "")
+            emptyItem.isEnabled = false
+            notesSubmenu.addItem(emptyItem)
+        } else {
+            for note in store.notes {
+                let baseTitle = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名便签" : note.title
+                let isVisibleHere = store.isNoteVisibleInCurrentSpace(note)
+                let displayTitle: String
+                if !isVisibleHere, let bound = note.boundSpaceID {
+                    if let idx = SpaceTracker.displayIndex(for: bound) {
+                        displayTitle = "\(baseTitle)（桌面 \(idx)）"
+                    } else {
+                        displayTitle = "\(baseTitle)（其他桌面）"
+                    }
                 } else {
-                    displayTitle = "\(baseTitle)（其他桌面）"
+                    displayTitle = baseTitle
                 }
-            } else {
-                displayTitle = baseTitle
-            }
 
-            let item = NSMenuItem(
-                title: displayTitle,
-                action: isVisibleHere ? #selector(menuOpenNote(_:)) : nil,
-                keyEquivalent: ""
-            )
-            item.target = self
-            item.representedObject = note.id
-            item.image = colorDotImage(for: note.color)
-            item.state = (isVisibleHere && store.activeNoteID == note.id) ? .on : .off
-            item.isEnabled = isVisibleHere
-            notesSubmenu.addItem(item)
+                let item = NSMenuItem(
+                    title: displayTitle,
+                    action: isVisibleHere ? #selector(menuOpenNote(_:)) : nil,
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.representedObject = note.id
+                item.image = colorDotImage(for: note.color)
+                item.state = (isVisibleHere && store.activeNoteID == note.id) ? .on : .off
+                item.isEnabled = isVisibleHere
+                notesSubmenu.addItem(item)
+            }
         }
         notesRoot.submenu = notesSubmenu
         menu.addItem(notesRoot)

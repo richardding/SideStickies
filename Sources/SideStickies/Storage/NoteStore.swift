@@ -154,10 +154,6 @@ final class NoteStore: ObservableObject {
         if activeNoteID == id {
             activeNoteID = nil
         }
-        if notes.isEmpty {
-            let fresh = StickyNote(title: "New Note", content: "", color: .yellow, sortOrder: 0)
-            notes = [fresh]
-        }
         normalizeSortOrder()
         saveImmediately()
     }
@@ -220,9 +216,9 @@ final class NoteStore: ObservableObject {
             self.settings = decoded
         }
 
-        if let data = try? Data(contentsOf: notesFileURL),
-           let decoded = try? decoder.decode([StickyNote].self, from: data),
-           !decoded.isEmpty {
+        if FileManager.default.fileExists(atPath: notesFileURL.path),
+           let data = try? Data(contentsOf: notesFileURL),
+           let decoded = try? decoder.decode([StickyNote].self, from: data) {
             var loaded = decoded.sorted(by: { $0.sortOrder < $1.sortOrder })
             let spaceNow = SpaceTracker.currentActiveSpaceID()
             for i in loaded.indices where loaded[i].visibility == .currentSpace && loaded[i].boundSpaceID == nil {
