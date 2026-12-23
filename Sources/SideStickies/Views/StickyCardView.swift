@@ -111,14 +111,17 @@ struct StickyCardView: View {
     }
 
     private var footerBar: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             colorPickerButton
             visibilityPill
-            Spacer(minLength: 2)
-            Text(note.formattedEditedTime)
-                .font(.system(size: 10.5, design: .monospaced))
-                .lineLimit(1)
-                .foregroundStyle(note.color.secondaryTextColor)
+            Spacer(minLength: 4)
+            if !uiState.confirmDelete {
+                Text(note.formattedEditedTime)
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(note.color.secondaryTextColor)
+            }
             deleteControl
         }
         .padding(.horizontal, 12)
@@ -179,14 +182,16 @@ struct StickyCardView: View {
                 Text(note.visibility.label)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .foregroundStyle(note.color.secondaryTextColor)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 8)
             .padding(.vertical, 3.5)
             .background(
                 Capsule()
                     .fill(note.color.pillBackground)
             )
+            .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(.plain)
         .help("切换跨桌面空间可见范围")
@@ -195,16 +200,21 @@ struct StickyCardView: View {
     @ViewBuilder
     private var deleteControl: some View {
         if uiState.confirmDelete {
-            Button("确认删") {
+            Button(action: {
                 uiState.confirmDelete = false
                 onDelete()
+            }) {
+                Text("确认删除")
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(Color.red.opacity(0.90))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(Color.red.opacity(0.14)))
             }
             .buttonStyle(.plain)
-            .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(Color.red.opacity(0.85))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(Color.red.opacity(0.12)))
+            .fixedSize(horizontal: true, vertical: false)
         } else {
             Button(action: {
                 uiState.confirmDelete = true
