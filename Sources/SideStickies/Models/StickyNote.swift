@@ -1,0 +1,178 @@
+import AppKit
+import Foundation
+
+enum NoteStyleID: String, Codable, CaseIterable, Identifiable {
+    case classic
+    // P1 extension slots
+    case lined
+    case gradient
+    case binder
+    case tape
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .classic: return "经典纯色"
+        case .lined: return "横线纸"
+        case .gradient: return "渐变"
+        case .binder: return "活页本"
+        case .tape: return "纸胶带"
+        }
+    }
+}
+
+enum VisibilityScope: String, Codable, CaseIterable, Identifiable {
+    case everywhere
+    case currentSpace
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .everywhere: return "Everywhere"
+        case .currentSpace: return "This Space"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .everywhere: return "globe"
+        case .currentSpace: return "macwindow"
+        }
+    }
+
+    var toggled: VisibilityScope {
+        self == .everywhere ? .currentSpace : .everywhere
+    }
+}
+
+struct StickyNote: Codable, Identifiable, Equatable {
+    var id: UUID
+    var title: String
+    var content: String
+    var color: NoteColor
+    var style: NoteStyleID
+    var visibility: VisibilityScope
+    var fontName: String?
+    var fontSize: Double?
+    var sortOrder: Int
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: UUID = UUID(),
+        title: String = "New Note",
+        content: String = "",
+        color: NoteColor = .yellow,
+        style: NoteStyleID = .classic,
+        visibility: VisibilityScope = .everywhere,
+        fontName: String? = nil,
+        fontSize: Double? = nil,
+        sortOrder: Int = 0,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.title = title
+        self.content = content
+        self.color = color
+        self.style = style
+        self.visibility = visibility
+        self.fontName = fontName
+        self.fontSize = fontSize
+        self.sortOrder = sortOrder
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    static func welcomeNote() -> StickyNote {
+        StickyNote(
+            title: "Sticky Notes",
+            content: """
+            ☐ Click a ribbon on the edge to open a note
+            ☐ Type [] to start a checklist, click a box to tick it
+            ☐ ⌃⌥N makes a new note from anywhere
+            ☐ Right-click the ribbons to move them
+            ☐ Esc puts the note away
+
+            支持中英文即时输入，自动实时保存。
+            """,
+            color: .yellow,
+            style: .classic,
+            visibility: .everywhere,
+            sortOrder: 0
+        )
+    }
+
+    var relativeEditedText: String {
+        let interval = max(0, Date().timeIntervalSince(updatedAt))
+        if interval < 45 {
+            return "Just now"
+        } else if interval < 3600 {
+            let mins = Int(interval / 60)
+            return "Edited \(mins)m ago"
+        } else if interval < 86400 {
+            let hours = Int(interval / 3600)
+            return "Edited \(hours)h ago"
+        } else {
+            let days = Int(interval / 86400)
+            return "Edited \(days)d ago"
+        }
+    }
+}
+
+struct AppSettings: Codable, Equatable {
+    /// nil means macOS system font (SF Pro / PingFang SC fallback)
+    var defaultFontName: String? = nil
+    var defaultFontSize: Double = 14.5
+    /// Vertical center ratio on screen visibleFrame (0.15 ... 0.85, measured from top)
+    var ribbonVerticalRatio: Double = 0.28
+    var ribbonsVisible: Bool = true
+    var globalHotKeyEnabled: Bool = true
+}
+
+enum FontCatalog {
+    static let systemDefaultID = "__SYSTEM_DEFAULT__"
+
+    static func availableFamilies() -> [String] {
+        let all = NSFontManager.shared.availableFontFamilies
+        let preferred = [
+            "PingFang SC",
+            "Hiragino Sans GB",
+            "Songti SC",
+            "Kaiti SC",
+            "SF Pro",
+            "Helvetica Neue",
+            "Avenir Next",
+            "Georgia",
+            "Menlo",
+            "JetBrains Mono"
+        ]
+        var seen = Set<String>()
+        var ordered: [String] = []
+        for name in preferred where all.contains(name) {
+            if seen.insert(name).inserted {
+                ordered.append(name)
+            }
+        }
+        for name in all.sorted() where seen.insert(name).inserted {
+            ordered.append(name)
+        }
+        return ordered
+    }
+
+    static func resolvedNSFont(family: String?, size: Double, weight: NSFont.Weight = .regular) -> NSFont {
+        let cgSize = CGFloat(max(10, min(32, size)))
+        if let family, !family.isEmpty, family != systemDefaultID {
+            let traits: NSFontTraitMask = weight.rawValue >= NSFont.Weight.semibold.rawValue ? .boldFontMask : []
+            if let font = NSFontManager.shared.font(withFamily: family, traits: traits, weight: weight.rawValue >= NSFont.Weight.semibold.rawValue ? 9 : 5, size: cgSize) {
+                return font
+            }
+            if let fallback = NSFont(name: family, size: cgSize) {
+                return fallback
+            }
+        }
+        return NSFont.systemFont(ofSize: cgSize, weight: weight)
+    }
+}
