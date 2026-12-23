@@ -22,8 +22,9 @@ struct RibbonStripView: View {
     @StateObject private var uiState = RibbonUIState()
 
     var body: some View {
+        let shownNotes = store.visibleNotes
         VStack(alignment: .trailing, spacing: Self.spacing) {
-            ForEach(Array(store.notes.enumerated()), id: \.element.id) { index, note in
+            ForEach(Array(shownNotes.enumerated()), id: \.element.id) { index, note in
                 let isActive = store.activeNoteID == note.id
                 let isHovered = uiState.hoveredID == note.id
 
@@ -46,7 +47,7 @@ struct RibbonStripView: View {
                     if index > 0 {
                         Button("上移一位") { onMoveNote(note.id, -1) }
                     }
-                    if index < store.notes.count - 1 {
+                    if index < shownNotes.count - 1 {
                         Button("下移一位") { onMoveNote(note.id, 1) }
                     }
                     Divider()

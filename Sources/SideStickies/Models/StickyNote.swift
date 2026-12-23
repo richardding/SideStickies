@@ -54,6 +54,8 @@ struct StickyNote: Codable, Identifiable, Equatable {
     var color: NoteColor
     var style: NoteStyleID
     var visibility: VisibilityScope
+    /// Bound macOS Desktop Space ID when visibility == .currentSpace
+    var boundSpaceID: UInt64?
     var fontName: String?
     var fontSize: Double?
     var sortOrder: Int
@@ -67,6 +69,7 @@ struct StickyNote: Codable, Identifiable, Equatable {
         color: NoteColor = .yellow,
         style: NoteStyleID = .classic,
         visibility: VisibilityScope = .everywhere,
+        boundSpaceID: UInt64? = nil,
         fontName: String? = nil,
         fontSize: Double? = nil,
         sortOrder: Int = 0,
@@ -79,11 +82,28 @@ struct StickyNote: Codable, Identifiable, Equatable {
         self.color = color
         self.style = style
         self.visibility = visibility
+        self.boundSpaceID = boundSpaceID
         self.fontName = fontName
         self.fontSize = fontSize
         self.sortOrder = sortOrder
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? "New Note"
+        content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        color = try c.decodeIfPresent(NoteColor.self, forKey: .color) ?? .yellow
+        style = try c.decodeIfPresent(NoteStyleID.self, forKey: .style) ?? .classic
+        visibility = try c.decodeIfPresent(VisibilityScope.self, forKey: .visibility) ?? .everywhere
+        boundSpaceID = try c.decodeIfPresent(UInt64.self, forKey: .boundSpaceID)
+        fontName = try c.decodeIfPresent(String.self, forKey: .fontName)
+        fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize)
+        sortOrder = try c.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
     }
 
     static func welcomeNote() -> StickyNote {

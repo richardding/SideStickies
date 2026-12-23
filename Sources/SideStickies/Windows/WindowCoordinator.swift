@@ -90,6 +90,24 @@ final class WindowCoordinator {
                 self?.repositionAll(animated: false)
             }
         }
+
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.handleActiveSpaceChanged()
+            }
+        }
+    }
+
+    private func handleActiveSpaceChanged() {
+        store.refreshActiveSpace()
+        if isCardExpanded, let active = store.activeNote, !store.isNoteVisibleInCurrentSpace(active) {
+            collapseCard(animated: false)
+        }
+        repositionAll(animated: false)
     }
 
     // MARK: - Actions
@@ -103,7 +121,9 @@ final class WindowCoordinator {
     }
 
     func openNote(id: UUID) {
-        guard let note = store.notes.first(where: { $0.id == id }) else { return }
+        store.refreshActiveSpace()
+        guard let note = store.notes.first(where: { $0.id == id }),
+              store.isNoteVisibleInCurrentSpace(note) else { return }
         store.activeNoteID = id
         guard let cardPanel else { return }
         cardPanel.applyVisibility(note.visibility)
@@ -137,12 +157,19 @@ final class WindowCoordinator {
         }
     }
 
-    func collapseCard() {
+    func collapseCard(animated: Bool = true) {
         guard isCardExpanded, let cardPanel else { return }
         isCardExpanded = false
         let screen = targetScreen()
         let targetRibbonFrame = calculateRibbonFrame(on: screen)
         let endFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame, noteID: store.activeNoteID)
+
+        if !animated {
+            cardPanel.alphaValue = 0
+            cardPanel.orderOut(nil)
+            store.activeNoteID = nil
+            return
+        }
 
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.16
@@ -200,15 +227,15 @@ final class WindowCoordinator {
 
     private func calculateRibbonFrame(on screen: NSScreen) -> NSRect {
         let visible = screen.visibleFrame
-        let itemCount = max(1, store.notes.count)
+        let itemCount = store.visibleNotes.count
         let ribbonHeight = RibbonStripView.ribbonHeight
         let spacing = RibbonStripView.spacing
-        let addButtonHeight = store.canCreateMoreNotes ? (spacing + RibbonStripView.addButtonHeight) : 0
+        let addButtonHeight = store.canCreateMoreNotes ? ((itemCount > 0 ? spacing : 0) + RibbonStripView.addButtonHeight) : 0
         let verticalPadding = RibbonStripView.topPadding
         let rawHeight = CGFloat(itemCount) * ribbonHeight
             + CGFloat(max(0, itemCount - 1)) * spacing
             + addButtonHeight + verticalPadding * 2
-        let height = min(visible.height - 32, max(84, rawHeight))
+        let height = min(visible.height - 32, max(60, rawHeight))
 
         // Anchor the top edge of the ribbon strip directly to ribbonVerticalRatio
         let desiredTopY = visible.maxY - visible.height * CGFloat(store.settings.ribbonVerticalRatio)
@@ -223,7 +250,8 @@ final class WindowCoordinator {
         let totalW = cardContentSize.width + cardShadowPadding * 2
         let totalH = cardContentSize.height + cardShadowPadding * 2
 
-        let noteIndex = noteID.flatMap { id in store.notes.firstIndex(where: { $0.id == id }) } ?? 0
+        let shownNotes = store.visibleNotes
+        let noteIndex = noteID.flatMap { id in shownNotes.firstIndex(where: { $0.id == id }) } ?? 0
         let ribbonStep = RibbonStripView.ribbonHeight + RibbonStripView.spacing
         // Align card visual top flush with its own ribbon's main body top edge (clamped to screen bottom)
         let ownRibbonVisualTopY = ribbonFrame.maxY

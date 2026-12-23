@@ -34,7 +34,6 @@ final class StickyCardPanel: NSPanel {
             ]
         case .currentSpace:
             self.collectionBehavior = [
-                .moveToActiveSpace,
                 .fullScreenAuxiliary,
                 .ignoresCycle
             ]

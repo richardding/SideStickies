@@ -66,15 +66,33 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
 
         // 2. Notes list submenu
+        store.refreshActiveSpace()
         let notesRoot = NSMenuItem(title: "便签列表 (\(store.notes.count)/\(NoteStore.maxNoteCount))", action: nil, keyEquivalent: "")
         let notesSubmenu = NSMenu()
         for note in store.notes {
-            let title = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名便签" : note.title
-            let item = NSMenuItem(title: title, action: #selector(menuOpenNote(_:)), keyEquivalent: "")
+            let baseTitle = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名便签" : note.title
+            let isVisibleHere = store.isNoteVisibleInCurrentSpace(note)
+            let displayTitle: String
+            if !isVisibleHere, let bound = note.boundSpaceID {
+                if let idx = SpaceTracker.displayIndex(for: bound) {
+                    displayTitle = "\(baseTitle)（桌面 \(idx)）"
+                } else {
+                    displayTitle = "\(baseTitle)（其他桌面）"
+                }
+            } else {
+                displayTitle = baseTitle
+            }
+
+            let item = NSMenuItem(
+                title: displayTitle,
+                action: isVisibleHere ? #selector(menuOpenNote(_:)) : nil,
+                keyEquivalent: ""
+            )
             item.target = self
             item.representedObject = note.id
             item.image = colorDotImage(for: note.color)
-            item.state = (store.activeNoteID == note.id) ? .on : .off
+            item.state = (isVisibleHere && store.activeNoteID == note.id) ? .on : .off
+            item.isEnabled = isVisibleHere
             notesSubmenu.addItem(item)
         }
         notesRoot.submenu = notesSubmenu

@@ -8,9 +8,42 @@ final class NoteStore: ObservableObject {
     @Published var notes: [StickyNote] = []
     @Published var settings: AppSettings = AppSettings()
     @Published var activeNoteID: UUID? = nil
+    @Published var currentSpaceID: UInt64 = SpaceTracker.currentActiveSpaceID()
 
     var canCreateMoreNotes: Bool {
         notes.count < Self.maxNoteCount
+    }
+
+    var visibleNotes: [StickyNote] {
+        let existingSpaces = SpaceTracker.allExistingSpaceIDs()
+        return notes.filter { note in
+            isNoteVisible(note, inSpace: currentSpaceID, existingSpaces: existingSpaces)
+        }
+    }
+
+    func isNoteVisibleInCurrentSpace(_ note: StickyNote) -> Bool {
+        isNoteVisible(note, inSpace: currentSpaceID, existingSpaces: SpaceTracker.allExistingSpaceIDs())
+    }
+
+    private func isNoteVisible(_ note: StickyNote, inSpace spaceID: UInt64, existingSpaces: Set<UInt64>) -> Bool {
+        switch note.visibility {
+        case .everywhere:
+            return true
+        case .currentSpace:
+            guard let bound = note.boundSpaceID, bound != 0 else { return true }
+            if !existingSpaces.isEmpty && !existingSpaces.contains(bound) {
+                // Bound space was closed by user; keep note reachable so it's never lost
+                return true
+            }
+            return bound == spaceID
+        }
+    }
+
+    func refreshActiveSpace() {
+        let latest = SpaceTracker.currentActiveSpaceID()
+        if latest != 0 && latest != currentSpaceID {
+            currentSpaceID = latest
+        }
     }
 
     private let baseDirectory: URL
@@ -104,7 +137,14 @@ final class NoteStore: ObservableObject {
 
     func toggleVisibility(id: UUID) {
         guard let idx = notes.firstIndex(where: { $0.id == id }) else { return }
-        notes[idx].visibility = notes[idx].visibility.toggled
+        let next = notes[idx].visibility.toggled
+        notes[idx].visibility = next
+        if next == .currentSpace {
+            refreshActiveSpace()
+            notes[idx].boundSpaceID = currentSpaceID
+        } else {
+            notes[idx].boundSpaceID = nil
+        }
         notes[idx].updatedAt = Date()
         scheduleSave()
     }
@@ -183,7 +223,12 @@ final class NoteStore: ObservableObject {
         if let data = try? Data(contentsOf: notesFileURL),
            let decoded = try? decoder.decode([StickyNote].self, from: data),
            !decoded.isEmpty {
-            self.notes = decoded.sorted(by: { $0.sortOrder < $1.sortOrder })
+            var loaded = decoded.sorted(by: { $0.sortOrder < $1.sortOrder })
+            let spaceNow = SpaceTracker.currentActiveSpaceID()
+            for i in loaded.indices where loaded[i].visibility == .currentSpace && loaded[i].boundSpaceID == nil {
+                loaded[i].boundSpaceID = spaceNow
+            }
+            self.notes = loaded
         } else {
             self.notes = [StickyNote.welcomeNote()]
             saveImmediately()
