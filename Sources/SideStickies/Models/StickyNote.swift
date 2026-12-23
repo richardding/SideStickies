@@ -30,8 +30,8 @@ enum VisibilityScope: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .everywhere: return "Everywhere"
-        case .currentSpace: return "This Space"
+        case .everywhere: return "所有桌面"
+        case .currentSpace: return "此桌面"
         }
     }
 
