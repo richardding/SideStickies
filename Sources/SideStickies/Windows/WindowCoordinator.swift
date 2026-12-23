@@ -9,6 +9,8 @@ final class WindowCoordinator {
     private var cardPanel: StickyCardPanel?
     private var cancellables = Set<AnyCancellable>()
     private var isCardExpanded = false
+    private var globalClickMonitor: Any?
+    private var localClickMonitor: Any?
 
     private let ribbonPanelWidth: CGFloat = 22
     private let cardContentSize = NSSize(width: 276, height: 292)
@@ -100,6 +102,38 @@ final class WindowCoordinator {
                 self?.handleActiveSpaceChanged()
             }
         }
+
+        // Clicking anywhere outside SideStickies (desktop / other apps) blurs the sticky card
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in
+                self?.blurCardIfExpanded(deactivateApp: false)
+            }
+        }
+
+        // Clicking anywhere in our app outside the sticky card (ribbon panel, menu bar icon, etc.) blurs the card
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            if let self, let cardPanel = self.cardPanel {
+                let clickedWindow = event.window
+                let isInsideCardOrPopover = (clickedWindow === cardPanel) || (clickedWindow?.parent === cardPanel)
+                if !isInsideCardOrPopover {
+                    self.blurCardIfExpanded(deactivateApp: false)
+                }
+            }
+            return event
+        }
+    }
+
+    deinit {
+        if let globalClickMonitor { NSEvent.removeMonitor(globalClickMonitor) }
+        if let localClickMonitor { NSEvent.removeMonitor(localClickMonitor) }
+    }
+
+    func blurCardIfExpanded(deactivateApp: Bool) {
+        guard isCardExpanded, let cardPanel else { return }
+        cardPanel.blurCard()
+        if deactivateApp {
+            NSApp.deactivate()
+        }
     }
 
     private func handleActiveSpaceChanged() {
@@ -160,6 +194,8 @@ final class WindowCoordinator {
     func collapseCard(animated: Bool = true) {
         guard isCardExpanded, let cardPanel else { return }
         isCardExpanded = false
+        cardPanel.blurCard()
+        NSApp.deactivate()
         let screen = targetScreen()
         let targetRibbonFrame = calculateRibbonFrame(on: screen)
         let endFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame, noteID: store.activeNoteID)
