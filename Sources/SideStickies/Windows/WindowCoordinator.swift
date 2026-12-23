@@ -41,7 +41,7 @@ final class WindowCoordinator {
         }
         self.ribbonPanel = ribbon
 
-        let cardRect = calculateCardFrame(on: screen, expanded: false, ribbonFrame: ribbonRect)
+        let cardRect = calculateCardFrame(on: screen, expanded: false, ribbonFrame: ribbonRect, noteID: nil)
         let card = StickyCardPanel(contentRect: cardRect)
         card.onEscape = { [weak self] in
             self?.collapseCard()
@@ -110,10 +110,10 @@ final class WindowCoordinator {
 
         let screen = targetScreen()
         let targetRibbonFrame = calculateRibbonFrame(on: screen)
-        let finalFrame = calculateCardFrame(on: screen, expanded: true, ribbonFrame: targetRibbonFrame)
+        let finalFrame = calculateCardFrame(on: screen, expanded: true, ribbonFrame: targetRibbonFrame, noteID: id)
 
         if !isCardExpanded {
-            let startFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame)
+            let startFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame, noteID: id)
             cardPanel.setFrame(startFrame, display: false)
             cardPanel.alphaValue = 0
             NSApp.activate(ignoringOtherApps: true)
@@ -129,7 +129,11 @@ final class WindowCoordinator {
         } else {
             NSApp.activate(ignoringOtherApps: true)
             cardPanel.makeKeyAndOrderFront(nil)
-            cardPanel.setFrame(finalFrame, display: true)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.16
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                cardPanel.animator().setFrame(finalFrame, display: true)
+            }
         }
     }
 
@@ -138,7 +142,7 @@ final class WindowCoordinator {
         isCardExpanded = false
         let screen = targetScreen()
         let targetRibbonFrame = calculateRibbonFrame(on: screen)
-        let endFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame)
+        let endFrame = calculateCardFrame(on: screen, expanded: false, ribbonFrame: targetRibbonFrame, noteID: store.activeNoteID)
 
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.16
@@ -214,14 +218,19 @@ final class WindowCoordinator {
         return NSRect(x: originX, y: clampedOriginY, width: ribbonPanelWidth, height: height)
     }
 
-    private func calculateCardFrame(on screen: NSScreen, expanded: Bool, ribbonFrame: NSRect) -> NSRect {
+    private func calculateCardFrame(on screen: NSScreen, expanded: Bool, ribbonFrame: NSRect, noteID: UUID?) -> NSRect {
         let visible = screen.visibleFrame
         let totalW = cardContentSize.width + cardShadowPadding * 2
         let totalH = cardContentSize.height + cardShadowPadding * 2
 
-        // Align card visual top flush with the first ribbon's main body top edge
-        let firstRibbonVisualTopY = ribbonFrame.maxY - RibbonStripView.topPadding - RibbonStripView.edgeFillet
-        let idealPanelMaxY = firstRibbonVisualTopY + cardShadowPadding
+        let noteIndex = noteID.flatMap { id in store.notes.firstIndex(where: { $0.id == id }) } ?? 0
+        let ribbonStep = RibbonStripView.ribbonHeight + RibbonStripView.spacing
+        // Align card visual top flush with its own ribbon's main body top edge (clamped to screen bottom)
+        let ownRibbonVisualTopY = ribbonFrame.maxY
+            - RibbonStripView.topPadding
+            - RibbonStripView.edgeFillet
+            - CGFloat(noteIndex) * ribbonStep
+        let idealPanelMaxY = ownRibbonVisualTopY + cardShadowPadding
         let minOriginY = visible.minY + 12 - cardShadowPadding
         let maxOriginY = visible.maxY - totalH + cardShadowPadding - 8
         let originY = max(minOriginY, min(maxOriginY, idealPanelMaxY - totalH))
@@ -242,7 +251,7 @@ final class WindowCoordinator {
         let screen = targetScreen()
         let newRibbonFrame = calculateRibbonFrame(on: screen)
         let newCardFrame = isCardExpanded
-            ? calculateCardFrame(on: screen, expanded: true, ribbonFrame: newRibbonFrame)
+            ? calculateCardFrame(on: screen, expanded: true, ribbonFrame: newRibbonFrame, noteID: store.activeNoteID)
             : nil
 
         if animated {

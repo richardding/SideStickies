@@ -105,20 +105,26 @@ struct StickyNote: Codable, Identifiable, Equatable {
         )
     }
 
-    var relativeEditedText: String {
-        let interval = max(0, Date().timeIntervalSince(updatedAt))
-        if interval < 45 {
-            return "Just now"
-        } else if interval < 3600 {
-            let mins = Int(interval / 60)
-            return "Edited \(mins)m ago"
-        } else if interval < 86400 {
-            let hours = Int(interval / 3600)
-            return "Edited \(hours)h ago"
-        } else {
-            let days = Int(interval / 86400)
-            return "Edited \(days)d ago"
+    private static let sameYearDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "MM-dd HH:mm"
+        return f
+    }()
+
+    private static let otherYearDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f
+    }()
+
+    var formattedEditedTime: String {
+        let cal = Calendar.current
+        if cal.component(.year, from: updatedAt) == cal.component(.year, from: Date()) {
+            return Self.sameYearDateFormatter.string(from: updatedAt)
         }
+        return Self.otherYearDateFormatter.string(from: updatedAt)
     }
 }
 

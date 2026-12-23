@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 struct StickyCardContainerView: View {
@@ -26,7 +25,6 @@ struct StickyCardContainerView: View {
 private final class StickyCardUIState: ObservableObject {
     @Published var showColorPicker = false
     @Published var confirmDelete = false
-    @Published var nowTick = Date()
 }
 
 struct StickyCardView: View {
@@ -36,8 +34,6 @@ struct StickyCardView: View {
     let onDelete: () -> Void
 
     @StateObject private var uiState = StickyCardUIState()
-
-    private let relativeTimer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private var fontName: String? { store.effectiveFontName(for: note) }
     private var fontSize: Double { store.effectiveFontSize(for: note) }
@@ -62,9 +58,6 @@ struct StickyCardView: View {
                 .stroke(Color.black.opacity(0.08), lineWidth: 0.6)
         )
         .shadow(color: Color.black.opacity(0.26), radius: 14, x: 0, y: 7)
-        .onReceive(relativeTimer) { tick in
-            uiState.nowTick = tick
-        }
         .onChange(of: note.id) { _, _ in
             uiState.confirmDelete = false
             uiState.showColorPicker = false
@@ -122,11 +115,10 @@ struct StickyCardView: View {
             colorPickerButton
             visibilityPill
             Spacer(minLength: 2)
-            Text(note.relativeEditedText)
-                .font(.system(size: 10.5))
+            Text(note.formattedEditedTime)
+                .font(.system(size: 10.5, design: .monospaced))
                 .lineLimit(1)
                 .foregroundStyle(note.color.secondaryTextColor)
-                .id(uiState.nowTick)
             deleteControl
         }
         .padding(.horizontal, 12)
