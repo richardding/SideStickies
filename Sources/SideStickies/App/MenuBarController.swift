@@ -44,17 +44,96 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func configureStatusItem() {
         guard let button = statusItem.button else { return }
-        if let image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "SideStickies") {
-            let config = NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
-            let configured = image.withSymbolConfiguration(config) ?? image
-            configured.isTemplate = true
-            button.image = configured
-        } else {
-            button.title = "S"
-        }
+        button.image = makeModernStickyMenuIcon()
         button.toolTip = "SideStickies — 屏幕即时贴"
         menu.delegate = self
         statusItem.menu = menu
+    }
+
+    /// Custom crisp vector template icon (18x18): modern rounded sticky note with folded bottom-right corner.
+    private func makeModernStickyMenuIcon() -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: false) { _ in
+            NSColor.labelColor.setStroke()
+            NSColor.labelColor.setFill()
+
+            // Outer sticky note body (14.4 x 14.4 centered in 18x18) with folded bottom-right corner
+            let left: CGFloat = 1.8
+            let right: CGFloat = 16.2
+            let bottom: CGFloat = 1.8
+            let top: CGFloat = 16.2
+            let r: CGFloat = 3.2
+            let fold: CGFloat = 4.6
+
+            let outline = NSBezierPath()
+            outline.lineWidth = 1.55
+            outline.lineJoinStyle = .round
+            outline.lineCapStyle = .round
+
+            // Start at top-left after corner radius, trace clockwise (flipped=false: y goes up)
+            outline.move(to: NSPoint(x: left + r, y: top))
+            outline.line(to: NSPoint(x: right - r, y: top))
+            outline.curve(
+                to: NSPoint(x: right, y: top - r),
+                controlPoint1: NSPoint(x: right, y: top),
+                controlPoint2: NSPoint(x: right, y: top)
+            )
+            // Right edge down to fold start
+            outline.line(to: NSPoint(x: right, y: bottom + fold))
+            // Diagonal folded corner to bottom edge
+            outline.line(to: NSPoint(x: right - fold, y: bottom))
+            // Bottom edge to bottom-left corner
+            outline.line(to: NSPoint(x: left + r, y: bottom))
+            outline.curve(
+                to: NSPoint(x: left, y: bottom + r),
+                controlPoint1: NSPoint(x: left, y: bottom),
+                controlPoint2: NSPoint(x: left, y: bottom)
+            )
+            // Left edge up to top-left corner
+            outline.line(to: NSPoint(x: left, y: top - r))
+            outline.curve(
+                to: NSPoint(x: left + r, y: top),
+                controlPoint1: NSPoint(x: left, y: top),
+                controlPoint2: NSPoint(x: left, y: top)
+            )
+            outline.close()
+            outline.stroke()
+
+            // Folded flap crease inside bottom-right corner
+            let flap = NSBezierPath()
+            flap.lineWidth = 1.4
+            flap.lineJoinStyle = .round
+            flap.lineCapStyle = .round
+            let flapCornerR: CGFloat = 1.4
+            flap.move(to: NSPoint(x: right - fold, y: bottom + 0.3))
+            flap.line(to: NSPoint(x: right - fold, y: bottom + fold - flapCornerR))
+            flap.curve(
+                to: NSPoint(x: right - fold + flapCornerR, y: bottom + fold),
+                controlPoint1: NSPoint(x: right - fold, y: bottom + fold),
+                controlPoint2: NSPoint(x: right - fold, y: bottom + fold)
+            )
+            flap.line(to: NSPoint(x: right - 0.3, y: bottom + fold))
+            flap.stroke()
+
+            // Two minimalist note lines
+            let line1 = NSBezierPath()
+            line1.lineWidth = 1.45
+            line1.lineCapStyle = .round
+            line1.move(to: NSPoint(x: 4.8, y: 12.1))
+            line1.line(to: NSPoint(x: 13.0, y: 12.1))
+            line1.stroke()
+
+            let line2 = NSBezierPath()
+            line2.lineWidth = 1.45
+            line2.lineCapStyle = .round
+            line2.move(to: NSPoint(x: 4.8, y: 8.8))
+            line2.line(to: NSPoint(x: 10.2, y: 8.8))
+            line2.stroke()
+
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     private func configureFontPopover() {
