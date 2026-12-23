@@ -7,10 +7,10 @@ private final class RibbonUIState: ObservableObject {
 
 struct RibbonStripView: View {
     static let topPadding: CGFloat = 10
-    static let edgeFillet: CGFloat = 4
-    static let ribbonHeight: CGFloat = 46 // includes top & bottom 4pt concave edge fillets
-    static let spacing: CGFloat = 2
-    static let addButtonHeight: CGFloat = 30
+    static let edgeFillet: CGFloat = 3.5
+    static let ribbonHeight: CGFloat = 44 // includes top & bottom concave edge fillets
+    static let spacing: CGFloat = -1
+    static let addButtonHeight: CGFloat = 28
 
     @ObservedObject var store: NoteStore
     let onToggleNote: (UUID) -> Void
