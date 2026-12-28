@@ -13,14 +13,25 @@ enum NoteColor: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var displayName: String {
-        switch self {
-        case .yellow: return "暖黄"
-        case .white: return "纸白"
-        case .mint: return "薄荷"
-        case .sky: return "天蓝"
-        case .blush: return "樱粉"
-        case .lavender: return "淡紫"
-        case .peach: return "杏桃"
+        displayName(in: .english)
+    }
+
+    func displayName(in language: AppLanguage) -> String {
+        switch (self, language) {
+        case (.yellow, .english): return "Warm Yellow"
+        case (.white, .english): return "Paper White"
+        case (.mint, .english): return "Mint"
+        case (.sky, .english): return "Sky Blue"
+        case (.blush, .english): return "Blush"
+        case (.lavender, .english): return "Lavender"
+        case (.peach, .english): return "Peach"
+        case (.yellow, .chinese): return "暖黄"
+        case (.white, .chinese): return "纸白"
+        case (.mint, .chinese): return "薄荷"
+        case (.sky, .chinese): return "天蓝"
+        case (.blush, .chinese): return "樱粉"
+        case (.lavender, .chinese): return "淡紫"
+        case (.peach, .chinese): return "杏桃"
         }
     }
 

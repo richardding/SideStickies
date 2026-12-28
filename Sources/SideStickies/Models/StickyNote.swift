@@ -12,12 +12,21 @@ enum NoteStyleID: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var displayName: String {
-        switch self {
-        case .classic: return "经典纯色"
-        case .lined: return "横线纸"
-        case .gradient: return "渐变"
-        case .binder: return "活页本"
-        case .tape: return "纸胶带"
+        displayName(in: .english)
+    }
+
+    func displayName(in language: AppLanguage) -> String {
+        switch (self, language) {
+        case (.classic, .english): return "Classic Solid"
+        case (.lined, .english): return "Lined Paper"
+        case (.gradient, .english): return "Gradient"
+        case (.binder, .english): return "Ring Binder"
+        case (.tape, .english): return "Washi Tape"
+        case (.classic, .chinese): return "经典纯色"
+        case (.lined, .chinese): return "横线纸"
+        case (.gradient, .chinese): return "渐变"
+        case (.binder, .chinese): return "活页本"
+        case (.tape, .chinese): return "纸胶带"
         }
     }
 }
@@ -29,9 +38,15 @@ enum VisibilityScope: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var label: String {
-        switch self {
-        case .everywhere: return "所有桌面"
-        case .currentSpace: return "此桌面"
+        label(in: .english)
+    }
+
+    func label(in language: AppLanguage) -> String {
+        switch (self, language) {
+        case (.everywhere, .english): return "All Spaces"
+        case (.currentSpace, .english): return "This Space"
+        case (.everywhere, .chinese): return "所有桌面"
+        case (.currentSpace, .chinese): return "此桌面"
         }
     }
 
@@ -106,18 +121,11 @@ struct StickyNote: Codable, Identifiable, Equatable {
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
     }
 
-    static func welcomeNote() -> StickyNote {
-        StickyNote(
-            title: "Sticky Notes",
-            content: """
-            ☐ Click a ribbon on the edge to open a note
-            ☐ Type [] to start a checklist, click a box to tick it
-            ☐ ⌃⌥N makes a new note from anywhere
-            ☐ Right-click the ribbons to move them
-            ☐ Esc puts the note away
-
-            支持中英文即时输入，自动实时保存。
-            """,
+    static func welcomeNote(language: AppLanguage = .english) -> StickyNote {
+        let l10n = L10n(language)
+        return StickyNote(
+            title: l10n.welcomeTitle,
+            content: l10n.welcomeContent,
             color: .yellow,
             style: .classic,
             visibility: .everywhere,
@@ -147,6 +155,7 @@ struct AppSettings: Codable, Equatable {
     var cardOpacity: Double = 1.0
     var ribbonsVisible: Bool = true
     var globalHotKeyEnabled: Bool = true
+    var language: AppLanguage = .english
 
     init() {}
 
@@ -158,6 +167,12 @@ struct AppSettings: Codable, Equatable {
         cardOpacity = try c.decodeIfPresent(Double.self, forKey: .cardOpacity) ?? 1.0
         ribbonsVisible = try c.decodeIfPresent(Bool.self, forKey: .ribbonsVisible) ?? true
         globalHotKeyEnabled = try c.decodeIfPresent(Bool.self, forKey: .globalHotKeyEnabled) ?? true
+        if let rawLanguage = try c.decodeIfPresent(String.self, forKey: .language),
+           let parsedLanguage = AppLanguage(rawValue: rawLanguage) {
+            language = parsedLanguage
+        } else {
+            language = .english
+        }
     }
 }
 

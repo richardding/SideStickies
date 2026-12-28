@@ -36,6 +36,8 @@ struct StickyCardView: View {
 
     @StateObject private var uiState = StickyCardUIState()
 
+    private var language: AppLanguage { store.settings.language }
+    private var l10n: L10n { L10n(language) }
     private var fontName: String? { store.effectiveFontName(for: note) }
     private var fontSize: Double { store.effectiveFontSize(for: note) }
 
@@ -68,7 +70,7 @@ struct StickyCardView: View {
     private var headerBar: some View {
         HStack(alignment: .center, spacing: 0) {
             TextField(
-                "Title",
+                l10n.titlePlaceholder,
                 text: Binding(
                     get: { note.title },
                     set: { store.updateTitle(id: note.id, title: $0) }
@@ -94,7 +96,7 @@ struct StickyCardView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("收起便签 (Esc)")
+            .help(l10n.collapseNoteHelp)
             .onHover { inside in
                 withAnimation(.easeOut(duration: 0.12)) {
                     uiState.hoveringCollapse = inside
@@ -122,7 +124,7 @@ struct StickyCardView: View {
     }
 
     private var footerBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             colorPickerButton
             visibilityPill
             Spacer(minLength: 4)
@@ -150,7 +152,7 @@ struct StickyCardView: View {
                 )
         }
         .buttonStyle(.plain)
-        .help("切换便签颜色")
+        .help(l10n.changeColorHelp)
         .popover(isPresented: $uiState.showColorPicker, arrowEdge: .bottom) {
             HStack(spacing: 8) {
                 ForEach(NoteColor.allCases) { c in
@@ -182,7 +184,7 @@ struct StickyCardView: View {
             }
         }
         .buttonStyle(.plain)
-        .help(c.displayName)
+        .help(c.displayName(in: language))
     }
 
     private var visibilityPill: some View {
@@ -190,13 +192,13 @@ struct StickyCardView: View {
             HStack(spacing: 4) {
                 Image(systemName: note.visibility.iconName)
                     .font(.system(size: 10, weight: .medium))
-                Text(note.visibility.label)
+                Text(note.visibility.label(in: language))
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
             .foregroundStyle(note.color.secondaryTextColor)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 7)
             .padding(.vertical, 3.5)
             .background(
                 Capsule()
@@ -205,7 +207,7 @@ struct StickyCardView: View {
             .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(.plain)
-        .help("切换跨桌面空间可见范围")
+        .help(l10n.toggleVisibilityHelp)
     }
 
     @ViewBuilder
@@ -215,7 +217,7 @@ struct StickyCardView: View {
                 uiState.confirmDelete = false
                 onDelete()
             }) {
-                Text("确认删除")
+                Text(l10n.confirmDelete)
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -228,9 +230,10 @@ struct StickyCardView: View {
             .fixedSize(horizontal: true, vertical: false)
         } else {
             Button(action: {
-                uiState.confirmDelete = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
-                    uiState.confirmDelete = false
+                let state = uiState
+                state.confirmDelete = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak state] in
+                    state?.confirmDelete = false
                 }
             }) {
                 Image(systemName: "trash")
@@ -240,7 +243,7 @@ struct StickyCardView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("删除此便签")
+            .help(l10n.deleteNoteHelp)
         }
     }
 }
