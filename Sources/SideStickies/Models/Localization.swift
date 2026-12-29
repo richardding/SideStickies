@@ -113,6 +113,81 @@ struct L10n {
         pick("Quit SideStickies", "退出 SideStickies")
     }
 
+    // MARK: - Updates
+
+    var checkForUpdates: String {
+        pick("Check for Updates…", "检查更新…")
+    }
+
+    var checkingForUpdates: String {
+        pick("Checking for Updates…", "正在检查更新…")
+    }
+
+    var downloadingUpdate: String {
+        pick("Downloading Update…", "正在下载更新…")
+    }
+
+    var upToDateTitle: String {
+        pick("You're Up to Date", "已是最新版本")
+    }
+
+    func upToDateMessage(version: String) -> String {
+        pick(
+            "SideStickies v\(version) is currently the newest version available.",
+            "当前运行的 SideStickies v\(version) 已是最新版本。"
+        )
+    }
+
+    func updateAvailableTitle(version: String) -> String {
+        pick("Update Available: v\(version)", "发现新版本：v\(version)")
+    }
+
+    func updateAvailableMessage(current: String, latest: String, notes: String) -> String {
+        pick(
+            "Current version: v\(current) → Latest: v\(latest)\n\n\(notes)",
+            "当前版本：v\(current) → 最新版本：v\(latest)\n\n\(notes)"
+        )
+    }
+
+    var noReleaseNotes: String {
+        pick("A new version of SideStickies is ready to install.", "新版本 SideStickies 已发布，可以立即更新。")
+    }
+
+    var updateAndRelaunchButton: String {
+        pick("Update & Relaunch", "下载并更新")
+    }
+
+    var openReleasePageButton: String {
+        pick("Open Release Page", "打开发布页")
+    }
+
+    var laterButton: String {
+        pick("Later", "稍后")
+    }
+
+    var okButton: String {
+        pick("OK", "好")
+    }
+
+    var updateCheckFailedTitle: String {
+        pick("Update Check Failed", "检查更新失败")
+    }
+
+    var updateInstallFailedTitle: String {
+        pick("Update Installation Failed", "更新安装失败")
+    }
+
+    var updatePermissionTitle: String {
+        pick("Cannot Replace App Automatically", "无法自动替换应用")
+    }
+
+    func updatePermissionMessage(path: String) -> String {
+        pick(
+            "SideStickies does not have write permission for:\n\(path)\n\nYou can open the GitHub release page to download and install the update manually.",
+            "当前账户没有写入以下路径的权限：\n\(path)\n\n你可以打开 GitHub 发布页手动下载并覆盖安装。"
+        )
+    }
+
     // MARK: - Font Picker Popover
 
     var chooseFontTitle: String {

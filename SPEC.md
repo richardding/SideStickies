@@ -11,7 +11,7 @@
 | **Project Name** | `SideStickies` |
 | **Platform** | macOS (Apple Silicon native, macOS 14+ deployment target, built with Swift 6 / Command Line Tools) |
 | **Tech Stack** | Swift + SwiftUI + AppKit (`NSStatusItem`, `NSPanel`, `NSTextView`), built via **SwiftPM** with a `.app` bundling script (**no full Xcode installation required**) |
-| **Runtime Model** | Local-only, completely offline, zero third-party dependencies/APIs, Menu Bar resident (no Dock icon, `LSUIElement = true`) |
+| **Runtime Model** | Local-first, zero third-party dependencies, zero background network traffic (only contacts GitHub Releases on manual **Check for Updates…**), Menu Bar resident (no Dock icon, `LSUIElement = true`) |
 | **Data Storage** | Local JSON files (`~/Library/Application Support/SideStickies/`) with debounced atomic writes |
 | **Visual References** | P0 interaction & card design: `docs/references/p0-edge-ribbon-note.png`; P1 paper skins: `docs/references/p1-note-styles.png` |
 
@@ -22,7 +22,7 @@
 ### P0 — Must-Have (MVP v1)
 1. **Menu Bar Resident App & Settings Menu**
    - Shows an icon in the top Menu Bar on launch without appearing in the Dock.
-   - Clicking the Menu Bar icon opens a management/configuration menu: New Note, Notes list submenu, Font & Font Size selection, Card Opacity, Ribbon Position, Show/Hide Edge Ribbons, Language switcher (`English` / `中文`), and Quit.
+   - Clicking the Menu Bar icon opens a management/configuration menu: New Note, Notes list submenu, Font & Font Size selection, Card Opacity, Ribbon Position, Show/Hide Edge Ribbons, Language switcher (`English` / `中文`), Check for Updates, and Quit.
 2. **Right-Edge Docked Ribbons (Edge Ribbons)**
    - Each note displays a slim rounded colored ribbon along the right edge of the screen (matching the note's theme color), stacked vertically.
    - **Always floats above all windows** (including across desktop Spaces and over full-screen apps) without getting obscured.
@@ -144,7 +144,7 @@ SideStickies/
 │   ├── build-app.sh               # swift build + SideStickies.app bundler (Info.plist + icon)
 │   └── generate-icon.swift        # Generates AppIcon.icns
 └── Sources/SideStickies/
-    ├── App/                       # AppDelegate, MenuBarController, HotKeyManager, SpaceTracker
+    ├── App/                       # AppDelegate, MenuBarController, HotKeyManager, SpaceTracker, UpdateManager
     ├── Models/                    # StickyNote, AppSettings, NoteColor, Localization
     ├── Storage/                   # NoteStore (debounced atomic JSON persistence)
     ├── Windows/                   # EdgeRibbonPanel, StickyCardPanel, WindowCoordinator

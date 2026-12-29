@@ -9,11 +9,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let fontPopover: NSPopover
     private let store: NoteStore
     private let coordinator: WindowCoordinator
+    private let updateManager: UpdateManager
     private var cancellables = Set<AnyCancellable>()
 
-    init(store: NoteStore, coordinator: WindowCoordinator) {
+    init(store: NoteStore, coordinator: WindowCoordinator, updateManager: UpdateManager) {
         self.store = store
         self.coordinator = coordinator
+        self.updateManager = updateManager
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.menu = NSMenu()
         self.fontPopover = NSPopover()
@@ -333,7 +335,26 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        // 8. Quit
+        // 8. Check for Updates
+        let updateTitle: String
+        switch updateManager.status {
+        case .idle:
+            updateTitle = l10n.checkForUpdates
+        case .checking:
+            updateTitle = l10n.checkingForUpdates
+        case .downloading:
+            updateTitle = l10n.downloadingUpdate
+        }
+        let updateItem = NSMenuItem(
+            title: updateTitle,
+            action: updateManager.status == .idle ? #selector(menuCheckForUpdates) : nil,
+            keyEquivalent: ""
+        )
+        updateItem.target = self
+        updateItem.isEnabled = (updateManager.status == .idle)
+        menu.addItem(updateItem)
+
+        // 9. Quit
         let quitItem = NSMenuItem(title: l10n.quitApp, action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -408,6 +429,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         guard let raw = sender.representedObject as? String,
               let language = AppLanguage(rawValue: raw) else { return }
         store.setLanguage(language)
+    }
+
+    @objc private func menuCheckForUpdates() {
+        updateManager.checkForUpdates()
     }
 
     @objc private func menuQuit() {

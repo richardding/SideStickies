@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="SideStickies"
 BUNDLE_ID="com.richardding.SideStickies"
-VERSION="0.1.0"
+VERSION="${VERSION:-0.2.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-2}"
 BUILD_CONFIG="${1:-release}"
 
 cd "$ROOT_DIR"
@@ -28,7 +29,7 @@ cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/$APP_NAME"
 chmod +x "$APP_DIR/Contents/MacOS/$APP_NAME"
 
 # Generate modern AppIcon.icns if generator script exists
-if [[ -x "$ROOT_DIR/scripts/generate-icon.swift" ]]; then
+if [[ -f "$ROOT_DIR/scripts/generate-icon.swift" ]]; then
   swift "$ROOT_DIR/scripts/generate-icon.swift" "$APP_DIR/Contents/Resources/AppIcon.icns"
 fi
 
@@ -56,7 +57,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
     <key>CFBundleShortVersionString</key>
     <string>$VERSION</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>$BUILD_NUMBER</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>

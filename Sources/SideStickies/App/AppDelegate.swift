@@ -4,6 +4,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var store: NoteStore!
     private var coordinator: WindowCoordinator!
+    private var updateManager: UpdateManager!
     private var menuBar: MenuBarController!
     private let hotKeyManager = HotKeyManager()
 
@@ -17,7 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let coordinator = WindowCoordinator(store: store)
         self.coordinator = coordinator
 
-        self.menuBar = MenuBarController(store: store, coordinator: coordinator)
+        let updateManager = UpdateManager(store: store, coordinator: coordinator)
+        self.updateManager = updateManager
+
+        self.menuBar = MenuBarController(store: store, coordinator: coordinator, updateManager: updateManager)
 
         hotKeyManager.registerControlOptionN { [weak self] in
             Task { @MainActor in

@@ -18,8 +18,8 @@ SideStickies is a pure native macOS utility built with Swift 6, SwiftUI, AppKit,
 5. **Private APIs & OS Compatibility**
    - `SpaceTracker` resolves private SkyLight symbols via `dlsym` and must gracefully handle `nil` symbols without crashing.
    - The deployment target is macOS 14+; do not introduce newer OS APIs without proper availability checks.
-6. **Privacy & Offline Guarantee**
-   - This app is strictly **offline**: never introduce network requests, telemetry, or third-party SDKs.
+6. **Privacy & Network Restrictions**
+   - This app is strictly **local-first with zero background network traffic**: never add telemetry, analytics, third-party SDKs, or automatic background polling. The only permitted network call is the user-initiated `UpdateManager` request to GitHub Releases (`api.github.com` / `github.com`), which must validate HTTPS hosts and avoid shell injection when swapping the app bundle.
 
 ## Code Style & Localization
 
