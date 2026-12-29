@@ -23,6 +23,7 @@ struct RibbonStripView: View {
 
     var body: some View {
         let shownNotes = store.visibleNotes
+        let l10n = L10n(store.settings.language)
         VStack(alignment: .trailing, spacing: Self.spacing) {
             ForEach(Array(shownNotes.enumerated()), id: \.element.id) { index, note in
                 let isActive = store.activeNoteID == note.id
@@ -32,6 +33,7 @@ struct RibbonStripView: View {
                     note: note,
                     isActive: isActive,
                     isHovered: isHovered,
+                    untitledFallback: l10n.untitledNote,
                     onTap: { onToggleNote(note.id) }
                 )
                 .onHover { inside in
@@ -40,26 +42,26 @@ struct RibbonStripView: View {
                     }
                 }
                 .contextMenu {
-                    Button(isActive ? "收起便签" : "打开便签") {
+                    Button(isActive ? l10n.collapseNote : l10n.openNote) {
                         onToggleNote(note.id)
                     }
                     Divider()
                     if index > 0 {
-                        Button("上移一位") { onMoveNote(note.id, -1) }
+                        Button(l10n.moveUp) { onMoveNote(note.id, -1) }
                     }
                     if index < shownNotes.count - 1 {
-                        Button("下移一位") { onMoveNote(note.id, 1) }
+                        Button(l10n.moveDown) { onMoveNote(note.id, 1) }
                     }
                     Divider()
-                    Button("整体向上挪动") { onNudgePosition(-0.08) }
-                    Button("整体向下挪动") { onNudgePosition(0.08) }
+                    Button(l10n.nudgeAllUp) { onNudgePosition(-0.08) }
+                    Button(l10n.nudgeAllDown) { onNudgePosition(0.08) }
                     Divider()
                     if store.canCreateMoreNotes {
-                        Button("新建便签 (⌃⌥N)") { onCreateNote() }
+                        Button(l10n.newNoteWithShortcut) { onCreateNote() }
                     } else {
-                        Text("已达上限（最多 \(NoteStore.maxNoteCount) 个便签）")
+                        Text(l10n.noteLimitReached(NoteStore.maxNoteCount))
                     }
-                    Button("删除此便签", role: .destructive) { onDeleteNote(note.id) }
+                    Button(l10n.deleteThisNote, role: .destructive) { onDeleteNote(note.id) }
                 }
             }
 
@@ -82,7 +84,7 @@ struct RibbonStripView: View {
                     .frame(width: uiState.hoveringAdd ? 14 : 8, height: Self.addButtonHeight)
                 }
                 .buttonStyle(.plain)
-                .help("新建便签 (⌃⌥N)")
+                .help(l10n.newNoteWithShortcut)
                 .onHover { inside in
                     withAnimation(.easeOut(duration: 0.14)) {
                         uiState.hoveringAdd = inside
@@ -100,6 +102,7 @@ private struct RibbonTabItem: View {
     let note: StickyNote
     let isActive: Bool
     let isHovered: Bool
+    let untitledFallback: String
     let onTap: () -> Void
 
     private var width: CGFloat {
@@ -133,7 +136,7 @@ private struct RibbonTabItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(note.title.isEmpty ? "未命名便签" : note.title)
+        .help(note.title.isEmpty ? untitledFallback : note.title)
     }
 }
 

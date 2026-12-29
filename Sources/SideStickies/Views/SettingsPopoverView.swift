@@ -4,7 +4,7 @@ private final class SettingsUIState: ObservableObject {
     @Published var fontSearch = ""
 }
 
-/// Searchable full system font picker popover opened from Menu Bar -> 字体 -> 搜索全部字体…
+/// Searchable full system font picker popover opened from Menu Bar -> Font -> Search All Fonts…
 struct SettingsPopoverView: View {
     @ObservedObject var store: NoteStore
     let onClose: () -> Void
@@ -19,9 +19,10 @@ struct SettingsPopoverView: View {
     }
 
     var body: some View {
+        let l10n = L10n(store.settings.language)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("选择字体")
+                Text(l10n.chooseFontTitle)
                     .font(.system(size: 13.5, weight: .semibold))
                 Spacer()
                 Text("\(Int(store.settings.defaultFontSize)) pt")
@@ -29,13 +30,13 @@ struct SettingsPopoverView: View {
                     .foregroundStyle(.secondary)
             }
 
-            TextField("搜索系统已安装的中/英文字体…", text: $uiState.fontSearch)
+            TextField(l10n.searchFontsPlaceholder, text: $uiState.fontSearch)
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
-                    fontRow(title: "系统默认 (SF / 苹方)", family: nil)
+                    fontRow(title: l10n.systemDefaultFontMenu, family: nil)
                     ForEach(filteredFamilies, id: \.self) { family in
                         fontRow(title: family, family: family)
                     }

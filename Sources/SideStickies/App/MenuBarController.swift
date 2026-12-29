@@ -34,6 +34,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateStatusIconAppearance() }
             .store(in: &cancellables)
+        store.$settings
+            .map(\.language)
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] language in
+                self?.statusItem.button?.toolTip = L10n(language).statusTooltip
+            }
+            .store(in: &cancellables)
     }
 
     private func updateStatusIconAppearance() {
@@ -45,7 +53,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func configureStatusItem() {
         guard let button = statusItem.button else { return }
         button.image = makeModernStickyMenuIcon()
-        button.toolTip = "SideStickies — 屏幕即时贴"
+        button.toolTip = L10n(store.settings.language).statusTooltip
         menu.delegate = self
         statusItem.menu = menu
     }
@@ -156,37 +164,38 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        let l10n = L10n(store.settings.language)
 
         // 1. New note (enforces 12-note cap)
         if store.canCreateMoreNotes {
-            let newItem = NSMenuItem(title: "新建便签", action: #selector(menuCreateNote), keyEquivalent: "n")
+            let newItem = NSMenuItem(title: l10n.newNote, action: #selector(menuCreateNote), keyEquivalent: "n")
             newItem.keyEquivalentModifierMask = [.control, .option]
             newItem.target = self
             menu.addItem(newItem)
         } else {
-            let limitItem = NSMenuItem(title: "新建便签（已达上限 \(NoteStore.maxNoteCount) 个）", action: nil, keyEquivalent: "")
+            let limitItem = NSMenuItem(title: l10n.newNoteLimitReached(NoteStore.maxNoteCount), action: nil, keyEquivalent: "")
             limitItem.isEnabled = false
             menu.addItem(limitItem)
         }
 
         // 2. Notes list submenu
         store.refreshActiveSpace()
-        let notesRoot = NSMenuItem(title: "便签列表 (\(store.notes.count)/\(NoteStore.maxNoteCount))", action: nil, keyEquivalent: "")
+        let notesRoot = NSMenuItem(title: l10n.notesList(count: store.notes.count, maxCount: NoteStore.maxNoteCount), action: nil, keyEquivalent: "")
         let notesSubmenu = NSMenu()
         if store.notes.isEmpty {
-            let emptyItem = NSMenuItem(title: "暂无便签", action: nil, keyEquivalent: "")
+            let emptyItem = NSMenuItem(title: l10n.noNotes, action: nil, keyEquivalent: "")
             emptyItem.isEnabled = false
             notesSubmenu.addItem(emptyItem)
         } else {
             for note in store.notes {
-                let baseTitle = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名便签" : note.title
+                let baseTitle = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? l10n.untitledNote : note.title
                 let isVisibleHere = store.isNoteVisibleInCurrentSpace(note)
                 let displayTitle: String
                 if !isVisibleHere, let bound = note.boundSpaceID {
                     if let idx = SpaceTracker.displayIndex(for: bound) {
-                        displayTitle = "\(baseTitle)（桌面 \(idx)）"
+                        displayTitle = l10n.noteInSpace(title: baseTitle, index: idx)
                     } else {
-                        displayTitle = "\(baseTitle)（其他桌面）"
+                        displayTitle = l10n.noteInOtherSpace(title: baseTitle)
                     }
                 } else {
                     displayTitle = baseTitle
@@ -211,11 +220,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         // 3. Font submenu (quick common fonts + searchable full font picker)
-        let currentFont = store.settings.defaultFontName ?? "系统默认"
-        let fontRoot = NSMenuItem(title: "字体：\(currentFont)", action: nil, keyEquivalent: "")
+        let currentFont = store.settings.defaultFontName ?? l10n.systemDefaultFontShort
+        let fontRoot = NSMenuItem(title: l10n.fontMenuTitle(currentFont), action: nil, keyEquivalent: "")
         let fontSubmenu = NSMenu()
 
-        let sysItem = NSMenuItem(title: "系统默认 (SF / 苹方)", action: #selector(menuSelectFont(_:)), keyEquivalent: "")
+        let sysItem = NSMenuItem(title: l10n.systemDefaultFontMenu, action: #selector(menuSelectFont(_:)), keyEquivalent: "")
         sysItem.target = self
         sysItem.representedObject = FontCatalog.systemDefaultID
         sysItem.state = (store.settings.defaultFontName == nil) ? .on : .off
@@ -232,7 +241,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
 
         fontSubmenu.addItem(.separator())
-        let moreFontItem = NSMenuItem(title: "搜索全部字体…", action: #selector(menuOpenFontPicker), keyEquivalent: "")
+        let moreFontItem = NSMenuItem(title: l10n.searchAllFonts, action: #selector(menuOpenFontPicker), keyEquivalent: "")
         moreFontItem.target = self
         fontSubmenu.addItem(moreFontItem)
 
@@ -241,7 +250,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         // 4. Font size submenu
         let currentSize = Int(store.settings.defaultFontSize)
-        let sizeRoot = NSMenuItem(title: "字号：\(currentSize) pt", action: nil, keyEquivalent: "")
+        let sizeRoot = NSMenuItem(title: l10n.fontSizeMenuTitle(currentSize), action: nil, keyEquivalent: "")
         let sizeSubmenu = NSMenu()
         for sz in [11, 12, 13, 14, 15, 16, 18, 20, 22, 24] {
             let sItem = NSMenuItem(title: "\(sz) pt", action: #selector(menuSelectFontSize(_:)), keyEquivalent: "")
@@ -255,10 +264,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         // 4.5 Opacity submenu
         let currentOpacityPct = Int((store.settings.cardOpacity * 100).rounded())
-        let opacityRoot = NSMenuItem(title: "透明度：\(currentOpacityPct)%", action: nil, keyEquivalent: "")
+        let opacityRoot = NSMenuItem(title: l10n.opacityMenuTitle(currentOpacityPct), action: nil, keyEquivalent: "")
         let opacitySubmenu = NSMenu()
         let opacityPresets: [(String, Double)] = [
-            ("100%（不透明）", 1.0),
+            (l10n.opacityOpaque, 1.0),
             ("95%", 0.95),
             ("90%", 0.90),
             ("85%", 0.85),
@@ -277,14 +286,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(opacityRoot)
 
         // 5. Ribbon position submenu
-        let posRoot = NSMenuItem(title: "丝带位置", action: nil, keyEquivalent: "")
+        let posRoot = NSMenuItem(title: l10n.ribbonPositionMenuTitle, action: nil, keyEquivalent: "")
         let posSubmenu = NSMenu()
         let presets: [(String, Double)] = [
-            ("靠上", 0.08),
-            ("偏上（默认）", 0.24),
-            ("居中", 0.40),
-            ("偏下", 0.56),
-            ("靠下", 0.70)
+            (l10n.ribbonPosTop, 0.08),
+            (l10n.ribbonPosUpperDefault, 0.24),
+            (l10n.ribbonPosCenter, 0.40),
+            (l10n.ribbonPosLower, 0.56),
+            (l10n.ribbonPosBottom, 0.70)
         ]
         for (label, ratio) in presets {
             let pItem = NSMenuItem(title: label, action: #selector(menuSelectRibbonPosition(_:)), keyEquivalent: "")
@@ -294,25 +303,38 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             posSubmenu.addItem(pItem)
         }
         posSubmenu.addItem(.separator())
-        let upItem = NSMenuItem(title: "向上微调", action: #selector(menuNudgeUp), keyEquivalent: "")
+        let upItem = NSMenuItem(title: l10n.nudgeUp, action: #selector(menuNudgeUp), keyEquivalent: "")
         upItem.target = self
         posSubmenu.addItem(upItem)
-        let downItem = NSMenuItem(title: "向下微调", action: #selector(menuNudgeDown), keyEquivalent: "")
+        let downItem = NSMenuItem(title: l10n.nudgeDown, action: #selector(menuNudgeDown), keyEquivalent: "")
         downItem.target = self
         posSubmenu.addItem(downItem)
         posRoot.submenu = posSubmenu
         menu.addItem(posRoot)
 
         // 6. Toggle ribbons visibility
-        let visItem = NSMenuItem(title: "显示右边缘丝带", action: #selector(menuToggleRibbons), keyEquivalent: "")
+        let visItem = NSMenuItem(title: l10n.showEdgeRibbons, action: #selector(menuToggleRibbons), keyEquivalent: "")
         visItem.target = self
         visItem.state = store.settings.ribbonsVisible ? .on : .off
         menu.addItem(visItem)
 
+        // 7. Language submenu (English / 中文)
+        let langRoot = NSMenuItem(title: l10n.languageMenuTitle, action: nil, keyEquivalent: "")
+        let langSubmenu = NSMenu()
+        for lang in AppLanguage.allCases {
+            let langItem = NSMenuItem(title: lang.menuTitle, action: #selector(menuSelectLanguage(_:)), keyEquivalent: "")
+            langItem.target = self
+            langItem.representedObject = lang.rawValue
+            langItem.state = (store.settings.language == lang) ? .on : .off
+            langSubmenu.addItem(langItem)
+        }
+        langRoot.submenu = langSubmenu
+        menu.addItem(langRoot)
+
         menu.addItem(.separator())
 
-        // 7. Quit
-        let quitItem = NSMenuItem(title: "退出 SideStickies", action: #selector(menuQuit), keyEquivalent: "q")
+        // 8. Quit
+        let quitItem = NSMenuItem(title: l10n.quitApp, action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
     }
@@ -380,6 +402,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func menuToggleRibbons() {
         store.setRibbonsVisible(!store.settings.ribbonsVisible)
+    }
+
+    @objc private func menuSelectLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let language = AppLanguage(rawValue: raw) else { return }
+        store.setLanguage(language)
     }
 
     @objc private func menuQuit() {

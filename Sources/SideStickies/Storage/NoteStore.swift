@@ -99,7 +99,7 @@ final class NoteStore: ObservableObject {
             nextColor = candidates.randomElement() ?? .yellow
         }
         let note = StickyNote(
-            title: "New Note",
+            title: L10n(settings.language).defaultNoteTitle,
             content: "",
             color: nextColor,
             style: .classic,
@@ -201,6 +201,12 @@ final class NoteStore: ObservableObject {
         scheduleSave()
     }
 
+    func setLanguage(_ language: AppLanguage) {
+        guard settings.language != language else { return }
+        settings.language = language
+        scheduleSave()
+    }
+
     // MARK: - Persistence
 
     private func normalizeSortOrder() {
@@ -226,7 +232,7 @@ final class NoteStore: ObservableObject {
             }
             self.notes = loaded
         } else {
-            self.notes = [StickyNote.welcomeNote()]
+            self.notes = [StickyNote.welcomeNote(language: settings.language)]
             saveImmediately()
         }
     }
