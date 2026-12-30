@@ -19,6 +19,7 @@ final class UpdateManager: ObservableObject {
     private static let repoName = "SideStickies"
     private nonisolated static let expectedBundleID = "com.richardding.SideStickies"
     private static let latestReleaseAPIURL = URL(string: "https://api.github.com/repos/\(repoOwner)/\(repoName)/releases/latest")!
+    private static let latestReleaseWebURL = URL(string: "https://github.com/\(repoOwner)/\(repoName)/releases/latest")!
     private static let releasesPageURL = URL(string: "https://github.com/\(repoOwner)/\(repoName)/releases")!
 
     init(store: NoteStore, coordinator: WindowCoordinator) {
@@ -79,10 +80,78 @@ final class UpdateManager: ObservableObject {
         guard let http = response as? HTTPURLResponse else {
             throw UpdateError.invalidResponse
         }
-        guard (200...299).contains(http.statusCode) else {
-            throw UpdateError.httpStatus(http.statusCode)
+        if (200...299).contains(http.statusCode) {
+            return try JSONDecoder().decode(GitHubRelease.self, from: data)
         }
-        return try JSONDecoder().decode(GitHubRelease.self, from: data)
+        // Fallback to github.com/releases/latest when shared proxy/NAT IPs hit api.github.com's 60/hr rate limit
+        if http.statusCode == 403 || http.statusCode == 429 {
+            return try await fetchLatestReleaseViaWebFallback()
+        }
+        throw UpdateError.httpStatus(http.statusCode)
+    }
+
+    private func fetchLatestReleaseViaWebFallback() async throws -> GitHubRelease {
+        var request = URLRequest(url: Self.latestReleaseWebURL)
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("SideStickies/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            throw code > 0 ? UpdateError.httpStatus(code) : UpdateError.invalidResponse
+        }
+
+        let resolvedTag: String?
+        if let decoded = try? JSONDecoder().decode(WebLatestRelease.self, from: data),
+           !decoded.tagName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            resolvedTag = decoded.tagName
+        } else if let finalURL = response.url,
+                  let tag = Self.extractTagFromReleaseURL(finalURL) {
+            resolvedTag = tag
+        } else {
+            resolvedTag = nil
+        }
+
+        guard let tagName = resolvedTag else {
+            throw UpdateError.invalidResponse
+        }
+
+        let version = Self.normalizedVersion(tagName)
+        let htmlUrl = "https://github.com/\(Self.repoOwner)/\(Self.repoName)/releases/tag/\(tagName)"
+
+        #if arch(arm64)
+        let zipName = "SideStickies-\(version)-arm64.zip"
+        let downloadUrl = "https://github.com/\(Self.repoOwner)/\(Self.repoName)/releases/download/\(tagName)/\(zipName)"
+        let assets = [
+            GitHubRelease.Asset(
+                name: zipName,
+                browserDownloadUrl: downloadUrl,
+                size: 0,
+                digest: nil
+            )
+        ]
+        #else
+        let assets: [GitHubRelease.Asset] = []
+        #endif
+
+        return GitHubRelease(
+            tagName: tagName,
+            htmlUrl: htmlUrl,
+            body: nil,
+            assets: assets
+        )
+    }
+
+    private static func extractTagFromReleaseURL(_ url: URL) -> String? {
+        let components = url.pathComponents
+        guard let tagIndex = components.firstIndex(of: "tag"),
+              tagIndex + 1 < components.count else {
+            return nil
+        }
+        let candidate = components[tagIndex + 1]
+        return candidate.isEmpty ? nil : candidate
     }
 
     // MARK: - Alerts
@@ -219,8 +288,14 @@ final class UpdateManager: ObservableObject {
             let zipURL = tempRoot.appendingPathComponent("update.zip")
             try FileManager.default.moveItem(at: downloadedTempURL, to: zipURL)
 
+            let resolvedExpectedHex: String?
             if let expectedDigest, expectedDigest.lowercased().hasPrefix("sha256:") {
-                let expectedHex = String(expectedDigest.dropFirst("sha256:".count)).lowercased()
+                resolvedExpectedHex = String(expectedDigest.dropFirst("sha256:".count)).lowercased()
+            } else {
+                resolvedExpectedHex = await fetchCompanionSHA256(for: downloadURL)
+            }
+
+            if let expectedHex = resolvedExpectedHex {
                 let actualHex = try await Task.detached(priority: .userInitiated) {
                     try Self.sha256Hex(of: zipURL)
                 }.value
@@ -273,6 +348,37 @@ final class UpdateManager: ObservableObject {
         }
         return zipAssets.first(where: { $0.name.lowercased().contains("universal") })
             ?? zipAssets.first(where: { $0.name.lowercased().contains("sidestickies") })
+    }
+
+    private func fetchCompanionSHA256(for zipDownloadURL: URL) async -> String? {
+        guard let shaURL = Self.validatedDownloadURL(zipDownloadURL.absoluteString + ".sha256") else {
+            return nil
+        }
+        var request = URLRequest(url: shaURL)
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("SideStickies/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse,
+              (200...299).contains(http.statusCode),
+              let text = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+
+        let token = text
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: { $0.isWhitespace })
+            .first
+            .map(String.init)?
+            .lowercased()
+
+        guard let token,
+              token.count == 64,
+              token.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) }) else {
+            return nil
+        }
+        return token
     }
 
     private nonisolated static func sha256Hex(of fileURL: URL) throws -> String {
@@ -454,6 +560,14 @@ final class UpdateManager: ObservableObject {
         guard !trimmed.isEmpty else { return fallback }
         if trimmed.count <= 420 { return trimmed }
         return String(trimmed.prefix(420)) + "…"
+    }
+}
+
+private struct WebLatestRelease: Decodable {
+    let tagName: String
+
+    enum CodingKeys: String, CodingKey {
+        case tagName = "tag_name"
     }
 }
 
