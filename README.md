@@ -36,7 +36,7 @@
 ## Installation & Usage
 
 ### Option 1: Download a Release (Apple Silicon)
-Download the latest `SideStickies-*-arm64.zip` (e.g., `SideStickies-0.2.0-arm64.zip`) from [Releases](https://github.com/richardding/SideStickies/releases), unzip it, drag `SideStickies.app` into `/Applications`, and launch it.
+Download the latest `SideStickies-*-arm64.zip` (e.g., `SideStickies-0.2.1-arm64.zip`) from [Releases](https://github.com/richardding/SideStickies/releases), unzip it, drag `SideStickies.app` into `/Applications`, and launch it.
 
 > If macOS shows an "Unidentified Developer" warning on first launch (the app is locally ad-hoc signed), run once:
 > ```bash
